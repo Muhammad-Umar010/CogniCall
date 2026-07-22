@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cognicall-web
+  namespace: cognicall
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cognicall-web
+  template:
+    metadata:
+      labels:
+        app: cognicall-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/cognicall/web:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              value: "http://cognicall-backend:8000"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cognicall-web
+  namespace: cognicall
+spec:
+  selector:
+    app: cognicall-web
+  ports:
+    - port: 3000
+      targetPort: 3000

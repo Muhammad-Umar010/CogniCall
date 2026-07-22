@@ -1,0 +1,27 @@
+# CogniCall Backend API
+#
+# FastAPI-based REST and WebSocket API for the CogniCall platform.
+# Handles authentication, multi-tenancy, billing, integrations, and call orchestration.
+
+[project]
+name = "cognicall-backend"
+version = "0.1.0"
+description = "CogniCall Backend API"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true

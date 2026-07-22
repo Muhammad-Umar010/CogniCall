@@ -1,0 +1,24 @@
+# Development overrides — use with: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+services:
+  backend:
+    build:
+      target: development
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/tests:/app/tests
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+  ai-services:
+    build:
+      target: development
+    volumes:
+      - ./ai-services/app:/app/app
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
+
+  web:
+    build:
+      target: development
+    volumes:
+      - ./apps/web/src:/app/src
+      - ./apps/web/public:/app/public
+    command: npm run dev

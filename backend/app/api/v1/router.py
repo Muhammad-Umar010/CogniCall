@@ -1,0 +1,27 @@
+"""API v1 router aggregation."""
+
+from fastapi import APIRouter
+
+from app.modules.auth.router import router as auth_router
+from app.modules.billing.router import router as billing_router
+from app.modules.integrations.router import router as integrations_router
+from app.modules.websocket.router import router as websocket_router
+from app.modules.analytics.router import router as analytics_router
+from app.modules.agents.router import router as agents_router
+from app.modules.calls.router import router as calls_router
+from app.modules.tenants.router import router as tenants_router
+from app.modules.users.router import router as users_router
+from app.modules.handoff.router import router as handoff_router
+
+api_v1_router = APIRouter()
+
+api_v1_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
+api_v1_router.include_router(users_router, prefix="/users", tags=["Users"])
+api_v1_router.include_router(tenants_router, prefix="/tenants", tags=["Tenants"])
+api_v1_router.include_router(agents_router, prefix="/agents", tags=["Agents"])
+api_v1_router.include_router(calls_router, prefix="/calls", tags=["Calls"])
+api_v1_router.include_router(analytics_router, prefix="/analytics", tags=["Analytics"])
+api_v1_router.include_router(billing_router, prefix="/billing", tags=["Billing"])
+api_v1_router.include_router(integrations_router, prefix="/integrations", tags=["Integrations"])
+api_v1_router.include_router(handoff_router, prefix="/handoff", tags=["Handoff"])
+api_v1_router.include_router(websocket_router, prefix="/ws", tags=["WebSocket"])

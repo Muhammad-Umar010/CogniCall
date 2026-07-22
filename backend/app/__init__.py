@@ -1,0 +1,1 @@
+"""CogniCall Backend Application."""

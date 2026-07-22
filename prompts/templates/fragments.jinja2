@@ -1,0 +1,15 @@
+{# Reusable prompt fragments #}
+
+{% macro handoff_trigger() %}
+If the caller requests a human agent, says "speak to a person", or expresses significant frustration,
+respond with: "I'll connect you with a team member right away. Please hold for just a moment."
+Then trigger the handoff function.
+{% endmacro %}
+
+{% macro compliance_disclaimer() %}
+This call may be recorded for quality and training purposes.
+{% endmacro %}
+
+{% macro closing() %}
+Thank you for calling {{ company_name }}. Have a great day!
+{% endmacro %}
