@@ -1,0 +1,568 @@
+﻿[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+  [1m[94m--> [0malembic\env.py:3:1
+   [1m[94m|[0m
+[1m[94m 1[0m [1m[94m|[0m   """Alembic migration environment."""
+[1m[94m 2[0m [1m[94m|[0m
+[1m[94m 3[0m [1m[94m|[0m [1m[91m/[0m import asyncio
+[1m[94m 4[0m [1m[94m|[0m [1m[91m|[0m from logging.config import fileConfig
+[1m[94m 5[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m 6[0m [1m[94m|[0m [1m[91m|[0m from alembic import context
+[1m[94m 7[0m [1m[94m|[0m [1m[91m|[0m from sqlalchemy import pool
+[1m[94m 8[0m [1m[94m|[0m [1m[91m|[0m from sqlalchemy.ext.asyncio import async_engine_from_config
+[1m[94m 9[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m10[0m [1m[94m|[0m [1m[91m|[0m from app.core.config.settings import settings
+[1m[94m11[0m [1m[94m|[0m [1m[91m|[0m from app.core.database.session import Base
+[1m[94m12[0m [1m[94m|[0m [1m[91m|[0m from app.models import Tenant, User, Agent, Call  # noqa: F401
+   [1m[94m|[0m [1m[91m|________________________________________________^[0m
+[1m[94m13[0m [1m[94m|[0m
+[1m[94m14[0m [1m[94m|[0m   config = context.config
+   [1m[94m|[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m  [0m [1m[94m|[0m
+[1m[94m5 [0m [1m[94m|[0m
+[1m[94m  [0m [1m[31m-[0m [31mfrom alembic import context
+[0m[1m[94m6 [0m [1m[94m|[0m from sqlalchemy import pool
+[1m[94m7 [0m [1m[94m|[0m from sqlalchemy.ext.asyncio import async_engine_from_config
+[1m[94m8 [0m [1m[94m|[0m
+[1m[94m9 [0m [1m[32m+[0m [32mfrom alembic import context
+[0m[1m[94m10[0m [1m[94m|[0m from app.core.config.settings import settings
+[1m[94m11[0m [1m[94m|[0m from app.core.database.session import Base
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.models import [0m[31mTenant, [0m[1m[31mUser, Agent, Call[0m[0m[31m  # noqa: F401
+[0m[1m[94m12[0m [1m[32m+[0m [32mfrom app.models import [0m[1m[32mAgent, Call, [0m[0m[32mTenant, [0m[1m[32mUser[0m[0m[32m  # noqa: F401
+[0m[1m[94m13[0m [1m[94m|[0m
+[1m[94m  [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0malembic\versions\001_initial_schema.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Initial schema ΓÇö tenants, users, agents, calls."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m from alembic import op
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m import sqlalchemy as sa
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from sqlalchemy.dialects import postgresql
+  [1m[94m|[0m [1m[91m|__________________________________________^[0m
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m   revision = "001_initial"
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom alembic import op
+[0m[1m[94m3[0m [1m[94m|[0m import sqlalchemy as sa
+[1m[94m4[0m [1m[94m|[0m from sqlalchemy.dialects import postgresql
+[1m[94m5[0m [1m[94m|[0m
+[1m[94m6[0m [1m[32m+[0m [32mfrom alembic import op
+[0m[1m[94m7[0m [1m[32m+[0m[32m
+[0m[1m[94m8[0m [1m[94m|[0m revision = "001_initial"
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0malembic\versions\001_initial_schema.py:27:101
+   [1m[94m|[0m
+[1m[94m25[0m [1m[94m|[0m         "users",
+[1m[94m26[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m27[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m28[0m [1m[94m|[0m         sa.Column("email", sa.String(255), unique=True, nullable=False),
+[1m[94m29[0m [1m[94m|[0m         sa.Column("hashed_password", sa.String(255), nullable=False),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0malembic\versions\001_initial_schema.py:39:101
+   [1m[94m|[0m
+[1m[94m37[0m [1m[94m|[0m         "agents",
+[1m[94m38[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m39[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m40[0m [1m[94m|[0m         sa.Column("name", sa.String(255), nullable=False),
+[1m[94m41[0m [1m[94m|[0m         sa.Column("description", sa.Text),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0malembic\versions\001_initial_schema.py:52:101
+   [1m[94m|[0m
+[1m[94m50[0m [1m[94m|[0m         "calls",
+[1m[94m51[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m52[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m53[0m [1m[94m|[0m         sa.Column("agent_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("agents.id"), nullable=False),
+[1m[94m54[0m [1m[94m|[0m         sa.Column("direction", sa.String(20), nullable=False),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (105 > 100)[0m
+  [1m[94m--> [0malembic\versions\001_initial_schema.py:53:101
+   [1m[94m|[0m
+[1m[94m51[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m52[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+[1m[94m53[0m [1m[94m|[0m         sa.Column("agent_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("agents.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^[0m
+[1m[94m54[0m [1m[94m|[0m         sa.Column("direction", sa.String(20), nullable=False),
+[1m[94m55[0m [1m[94m|[0m         sa.Column("status", sa.String(50), server_default="initiated"),
+   [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0malembic\versions\002_enterprise_tables.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Add billing, integrations, audit, and handoff tables."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m from alembic import op
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m import sqlalchemy as sa
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from sqlalchemy.dialects import postgresql
+  [1m[94m|[0m [1m[91m|__________________________________________^[0m
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m   revision = "002_enterprise_tables"
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom alembic import op
+[0m[1m[94m3[0m [1m[94m|[0m import sqlalchemy as sa
+[1m[94m4[0m [1m[94m|[0m from sqlalchemy.dialects import postgresql
+[1m[94m5[0m [1m[94m|[0m
+[1m[94m6[0m [1m[32m+[0m [32mfrom alembic import op
+[0m[1m[94m7[0m [1m[32m+[0m[32m
+[0m[1m[94m8[0m [1m[94m|[0m revision = "002_enterprise_tables"
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0malembic\versions\002_enterprise_tables.py:17:101
+   [1m[94m|[0m
+[1m[94m15[0m [1m[94m|[0m         "subscriptions",
+[1m[94m16[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m17[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m18[0m [1m[94m|[0m         sa.Column("provider", sa.String(50), nullable=False),
+[1m[94m19[0m [1m[94m|[0m         sa.Column("provider_subscription_id", sa.String(255), nullable=False),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0malembic\versions\002_enterprise_tables.py:30:101
+   [1m[94m|[0m
+[1m[94m28[0m [1m[94m|[0m         "integrations",
+[1m[94m29[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m30[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m31[0m [1m[94m|[0m         sa.Column("provider", sa.String(50), nullable=False),
+[1m[94m32[0m [1m[94m|[0m         sa.Column("category", sa.String(50), nullable=False),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0malembic\versions\002_enterprise_tables.py:56:101
+   [1m[94m|[0m
+[1m[94m54[0m [1m[94m|[0m         "handoff_queue",
+[1m[94m55[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m56[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m57[0m [1m[94m|[0m         sa.Column("call_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("calls.id"), nullable=False),
+[1m[94m58[0m [1m[94m|[0m         sa.Column("status", sa.String(50), server_default="pending"),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (103 > 100)[0m
+  [1m[94m--> [0malembic\versions\002_enterprise_tables.py:57:101
+   [1m[94m|[0m
+[1m[94m55[0m [1m[94m|[0m         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
+[1m[94m56[0m [1m[94m|[0m         sa.Column("tenant_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("tenants.id"), nullable=False),
+[1m[94m57[0m [1m[94m|[0m         sa.Column("call_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("calls.id"), nullable=False),
+   [1m[94m|[0m                                                                                                     [1m[91m^^^[0m
+[1m[94m58[0m [1m[94m|[0m         sa.Column("status", sa.String(50), server_default="pending"),
+[1m[94m59[0m [1m[94m|[0m         sa.Column("reason", sa.Text),
+   [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (101 > 100)[0m
+  [1m[94m--> [0mapp\api\deps.py:28:101
+   [1m[94m|[0m
+[1m[94m26[0m [1m[94m|[0m     user_id = payload.get("sub")
+[1m[94m27[0m [1m[94m|[0m     if not user_id:
+[1m[94m28[0m [1m[94m|[0m         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+   [1m[94m|[0m                                                                                                     [1m[91m^[0m
+[1m[94m29[0m [1m[94m|[0m     return user_id
+   [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+  [1m[94m--> [0mapp\api\v1\router.py:3:1
+   [1m[94m|[0m
+[1m[94m 1[0m [1m[94m|[0m   """API v1 router aggregation."""
+[1m[94m 2[0m [1m[94m|[0m
+[1m[94m 3[0m [1m[94m|[0m [1m[91m/[0m from fastapi import APIRouter
+[1m[94m 4[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m 5[0m [1m[94m|[0m [1m[91m|[0m from app.modules.auth.router import router as auth_router
+[1m[94m 6[0m [1m[94m|[0m [1m[91m|[0m from app.modules.billing.router import router as billing_router
+[1m[94m 7[0m [1m[94m|[0m [1m[91m|[0m from app.modules.integrations.router import router as integrations_router
+[1m[94m 8[0m [1m[94m|[0m [1m[91m|[0m from app.modules.websocket.router import router as websocket_router
+[1m[94m 9[0m [1m[94m|[0m [1m[91m|[0m from app.modules.analytics.router import router as analytics_router
+[1m[94m10[0m [1m[94m|[0m [1m[91m|[0m from app.modules.agents.router import router as agents_router
+[1m[94m11[0m [1m[94m|[0m [1m[91m|[0m from app.modules.calls.router import router as calls_router
+[1m[94m12[0m [1m[94m|[0m [1m[91m|[0m from app.modules.tenants.router import router as tenants_router
+[1m[94m13[0m [1m[94m|[0m [1m[91m|[0m from app.modules.users.router import router as users_router
+[1m[94m14[0m [1m[94m|[0m [1m[91m|[0m from app.modules.handoff.router import router as handoff_router
+   [1m[94m|[0m [1m[91m|_______________________________________________________________^[0m
+[1m[94m15[0m [1m[94m|[0m
+[1m[94m16[0m [1m[94m|[0m   api_v1_router = APIRouter()
+   [1m[94m|[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m  [0m [1m[94m|[0m
+[1m[94m4 [0m [1m[94m|[0m
+[1m[94m5 [0m [1m[32m+[0m [32mfrom app.modules.agents.router import router as agents_router
+[0m[1m[94m6 [0m [1m[32m+[0m [32mfrom app.modules.analytics.router import router as analytics_router
+[0m[1m[94m7 [0m [1m[94m|[0m from app.modules.auth.router import router as auth_router
+[1m[94m8 [0m [1m[94m|[0m from app.modules.billing.router import router as billing_router
+[1m[94m9 [0m [1m[32m+[0m [32mfrom app.modules.calls.router import router as calls_router
+[0m[1m[94m10[0m [1m[32m+[0m [32mfrom app.modules.handoff.router import router as handoff_router
+[0m[1m[94m11[0m [1m[94m|[0m from app.modules.integrations.router import router as integrations_router
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.modules.websocket.router import router as websocket_router
+[0m[1m[94m  [0m [1m[31m-[0m [31mfrom app.modules.analytics.router import router as analytics_router
+[0m[1m[94m  [0m [1m[31m-[0m [31mfrom app.modules.agents.router import router as agents_router
+[0m[1m[94m  [0m [1m[31m-[0m [31mfrom app.modules.calls.router import router as calls_router
+[0m[1m[94m12[0m [1m[94m|[0m from app.modules.tenants.router import router as tenants_router
+[1m[94m13[0m [1m[94m|[0m from app.modules.users.router import router as users_router
+[1m[94m  [0m [1m[31m-[0m [31mfrom [0m[1m[31mapp.modules.handoff.router[0m[0m[31m import router as [0m[1m[31mhandoff_router[0m[0m[31m
+[0m[1m[94m14[0m [1m[32m+[0m [32mfrom [0m[1m[32mapp.modules.websocket.router[0m[0m[32m import router as [0m[1m[32mwebsocket_router[0m[0m[32m
+[0m[1m[94m15[0m [1m[94m|[0m
+[1m[94m  [0m [1m[94m|[0m
+
+[1m[91mUP035[0m [[1m[96m*[0m][1m Import from `collections.abc` instead: `Callable`, `Coroutine`[0m
+ [1m[94m--> [0mapp\core\events\bus.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m """Application event bus for domain events."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from typing import Any, Callable, Coroutine
+  [1m[94m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m EventHandler = Callable[[dict[str, Any]], Coroutine[Any, Any, None]]
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Import from `collections.abc`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom typing import [0m[1m[31mAny,[0m[0m[31m Callable, Coroutine
+[0m[1m[94m3[0m [1m[32m+[0m [32mfrom typing import [0m[1m[32mAny[0m[0m[32m
+[0m[1m[94m4[0m [1m[32m+[0m [1m[32mfrom collections.abc import[0m[0m[32m Callable, Coroutine
+[0m[1m[94m5[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mN818[0m[1m Exception name `CogniCallException` should be named with an Error suffix[0m
+ [1m[94m--> [0mapp\core\exceptions\handlers.py:6:7
+  [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m class CogniCallException(Exception):
+  [1m[94m|[0m       [1m[91m^^^^^^^^^^^^^^^^^^[0m
+[1m[94m7[0m [1m[94m|[0m     """Base exception for CogniCall domain errors."""
+  [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+  [1m[94m--> [0mapp\main.py:3:1
+   [1m[94m|[0m
+[1m[94m 1[0m [1m[94m|[0m   """Application entry point."""
+[1m[94m 2[0m [1m[94m|[0m
+[1m[94m 3[0m [1m[94m|[0m [1m[91m/[0m from contextlib import asynccontextmanager
+[1m[94m 4[0m [1m[94m|[0m [1m[91m|[0m from typing import AsyncGenerator
+[1m[94m 5[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m 6[0m [1m[94m|[0m [1m[91m|[0m from fastapi import FastAPI
+[1m[94m 7[0m [1m[94m|[0m [1m[91m|[0m from fastapi.middleware.cors import CORSMiddleware
+[1m[94m 8[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m 9[0m [1m[94m|[0m [1m[91m|[0m from app.api.v1.router import api_v1_router
+[1m[94m10[0m [1m[94m|[0m [1m[91m|[0m from app.core.config.settings import settings
+[1m[94m11[0m [1m[94m|[0m [1m[91m|[0m from app.core.database.session import init_db, close_db
+[1m[94m12[0m [1m[94m|[0m [1m[91m|[0m from app.core.logging.setup import setup_logging, get_logger
+[1m[94m13[0m [1m[94m|[0m [1m[91m|[0m from app.middleware.request_id import RequestIDMiddleware
+[1m[94m14[0m [1m[94m|[0m [1m[91m|[0m from app.middleware.tenant_context import TenantContextMiddleware
+[1m[94m15[0m [1m[94m|[0m [1m[91m|[0m from app.middleware.audit_log import AuditLogMiddleware
+   [1m[94m|[0m [1m[91m|_______________________________________________________^[0m
+[1m[94m16[0m [1m[94m|[0m
+[1m[94m17[0m [1m[94m|[0m   logger = get_logger(__name__)
+   [1m[94m|[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m  [0m [1m[94m|[0m
+[1m[94m10[0m [1m[94m|[0m from app.core.config.settings import settings
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.core.database.session import [0m[1m[31minit_db,[0m[0m[31m [0m[1m[31mclose_db[0m[0m[31m
+[0m[1m[94m  [0m [1m[31m-[0m [31mfrom app.core.logging.setup import [0m[1m[31msetup_logging,[0m[0m[31m [0m[1m[31mget_logger[0m[0m[31m
+[0m[1m[94m11[0m [1m[32m+[0m [32mfrom app.core.database.session import [0m[1m[32mclose_db,[0m[0m[32m [0m[1m[32minit_db[0m[0m[32m
+[0m[1m[94m12[0m [1m[32m+[0m [32mfrom app.core.logging.setup import [0m[1m[32mget_logger, setup_logging[0m[0m[32m
+[0m[1m[94m13[0m [1m[32m+[0m [1m[32mfrom app.middleware.audit_log import[0m[0m[32m [0m[1m[32mAuditLogMiddleware[0m[0m[32m
+[0m[1m[94m14[0m [1m[94m|[0m from app.middleware.request_id import RequestIDMiddleware
+[1m[94m15[0m [1m[94m|[0m from app.middleware.tenant_context import TenantContextMiddleware
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.middleware.audit_log import AuditLogMiddleware
+[0m[1m[94m16[0m [1m[94m|[0m
+[1m[94m  [0m [1m[94m|[0m
+
+[1m[91mUP035[0m [[1m[96m*[0m][1m Import from `collections.abc` instead: `AsyncGenerator`[0m
+ [1m[94m--> [0mapp\main.py:4:1
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from contextlib import asynccontextmanager
+[1m[94m4[0m [1m[94m|[0m from typing import AsyncGenerator
+  [1m[94m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[94m5[0m [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m from fastapi import FastAPI
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Import from `collections.abc`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from contextlib import asynccontextmanager
+[1m[94m [0m [1m[31m-[0m [31mfrom [0m[1m[31mtyping[0m[0m[31m import AsyncGenerator
+[0m[1m[94m4[0m [1m[32m+[0m [32mfrom [0m[1m[32mcollections.abc[0m[0m[32m import AsyncGenerator
+[0m[1m[94m5[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mapp\middleware\audit_log.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Audit logging middleware for compliance and security."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m from app.core.logging.setup import get_logger
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from starlette.requests import Request
+[1m[94m6[0m [1m[94m|[0m [1m[91m|[0m from starlette.responses import Response
+  [1m[94m|[0m [1m[91m|________________________________________^[0m
+[1m[94m7[0m [1m[94m|[0m
+[1m[94m8[0m [1m[94m|[0m   logger = get_logger("audit")
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom app.core.logging.setup import get_logger
+[0m[1m[94m3[0m [1m[94m|[0m from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+[1m[94m4[0m [1m[94m|[0m from starlette.requests import Request
+[1m[94m5[0m [1m[94m|[0m from starlette.responses import Response
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m7[0m [1m[32m+[0m [32mfrom app.core.logging.setup import get_logger
+[0m[1m[94m8[0m [1m[32m+[0m[32m
+[0m[1m[94m9[0m [1m[94m|[0m logger = get_logger("audit")
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mUP042[0m[1m Class SubscriptionStatus inherits from both `str` and `enum.Enum`[0m
+  [1m[94m--> [0mapp\modules\billing\providers\base.py:21:7
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m class SubscriptionStatus(str, Enum):
+   [1m[94m|[0m       [1m[91m^^^^^^^^^^^^^^^^^^[0m
+[1m[94m22[0m [1m[94m|[0m     ACTIVE = "active"
+[1m[94m23[0m [1m[94m|[0m     CANCELLED = "cancelled"
+   [1m[94m|[0m
+[1m[96mhelp[0m[1m: Inherit from `enum.StrEnum`[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+  [1m[94m--> [0mapp\modules\billing\providers\factory.py:3:1
+   [1m[94m|[0m
+[1m[94m 1[0m [1m[94m|[0m   """Payment provider factory ΓÇö resolves active provider from configuration."""
+[1m[94m 2[0m [1m[94m|[0m
+[1m[94m 3[0m [1m[94m|[0m [1m[91m/[0m import os
+[1m[94m 4[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m 5[0m [1m[94m|[0m [1m[91m|[0m from app.core.exceptions.handlers import PaymentProviderError
+[1m[94m 6[0m [1m[94m|[0m [1m[91m|[0m from app.modules.billing.providers.base import PaymentProviderProtocol
+[1m[94m 7[0m [1m[94m|[0m [1m[91m|[0m from app.modules.billing.providers.paddle.adapter import PaddleProvider
+[1m[94m 8[0m [1m[94m|[0m [1m[91m|[0m from app.modules.billing.providers.lemon_squeezy.adapter import LemonSqueezyProvider
+[1m[94m 9[0m [1m[94m|[0m [1m[91m|[0m from app.modules.billing.providers.paypal.adapter import PayPalProvider
+[1m[94m10[0m [1m[94m|[0m [1m[91m|[0m from app.modules.billing.providers.stripe.adapter import StripeProvider
+   [1m[94m|[0m [1m[91m|_______________________________________________________________________^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m from app.modules.billing.providers.base import PaymentProviderProtocol
+[1m[94m7[0m [1m[32m+[0m [32mfrom app.modules.billing.providers.lemon_squeezy.adapter import LemonSqueezyProvider
+[0m[1m[94m8[0m [1m[94m|[0m from app.modules.billing.providers.paddle.adapter import PaddleProvider
+[1m[94m [0m [1m[31m-[0m [31mfrom app.modules.billing.providers.lemon_squeezy.adapter import LemonSqueezyProvider
+[0m[1m[94m9[0m [1m[94m|[0m from app.modules.billing.providers.paypal.adapter import PayPalProvider
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `pydantic.EmailStr` imported but unused[0m
+ [1m[94m--> [0mapp\modules\billing\schemas.py:3:33
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m """Billing Pydantic schemas."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from pydantic import BaseModel, EmailStr
+  [1m[94m|[0m                                 [1m[91m^^^^^^^^[0m
+[1m[96mhelp[0m[1m: Remove unused import: `pydantic.EmailStr`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom pydantic import [0m[1m[31mBaseModel, EmailStr[0m[0m[31m
+[0m[1m[94m3[0m [1m[32m+[0m [32mfrom pydantic import [0m[1m[32mBaseModel[0m[0m[32m
+[0m[1m[94m4[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mapp\modules\calls\service.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Call orchestration service layer."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m from uuid import UUID
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from sqlalchemy.ext.asyncio import AsyncSession
+[1m[94m6[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m7[0m [1m[94m|[0m [1m[91m|[0m from app.modules.calls.schemas import CallListFilters, CallResponse, CallTranscriptResponse, OutboundCallRequest
+  [1m[94m|[0m [1m[91m|________________________________________________________________________________________________________________^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m  [0m [1m[94m|[0m
+[1m[94m6 [0m [1m[94m|[0m
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.modules.calls.schemas import CallListFilters, CallResponse, CallTranscriptResponse, OutboundCallRequest
+[0m[1m[94m7 [0m [1m[32m+[0m [32mfrom app.modules.calls.schemas import (
+[0m[1m[94m8 [0m [1m[32m+[0m [32m    CallListFilters,
+[0m[1m[94m9 [0m [1m[32m+[0m [32m    CallResponse,
+[0m[1m[94m10[0m [1m[32m+[0m [32m    CallTranscriptResponse,
+[0m[1m[94m11[0m [1m[32m+[0m [32m    OutboundCallRequest,
+[0m[1m[94m12[0m [1m[32m+[0m [32m)
+[0m[1m[94m13[0m [1m[94m|[0m
+[1m[94m  [0m [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (112 > 100)[0m
+ [1m[94m--> [0mapp\modules\calls\service.py:7:101
+  [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m from sqlalchemy.ext.asyncio import AsyncSession
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m from app.modules.calls.schemas import CallListFilters, CallResponse, CallTranscriptResponse, OutboundCallRequest
+  [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^^^^^^[0m
+
+[1m[91mE501[0m[1m Line too long (105 > 100)[0m
+  [1m[94m--> [0mapp\modules\integrations\service.py:25:101
+   [1m[94m|[0m
+[1m[94m23[0m [1m[94m|[0m         raise NotImplementedError
+[1m[94m24[0m [1m[94m|[0m
+[1m[94m25[0m [1m[94m|[0m     async def connect(self, provider: str, data: IntegrationConnectRequest) -> IntegrationStatusResponse:
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^[0m
+[1m[94m26[0m [1m[94m|[0m         # TODO: Validate credentials and store encrypted connection
+[1m[94m27[0m [1m[94m|[0m         raise NotImplementedError
+   [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mapp\modules\tenants\service.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Tenant service layer."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m from uuid import UUID
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from sqlalchemy.ext.asyncio import AsyncSession
+[1m[94m6[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m7[0m [1m[94m|[0m [1m[91m|[0m from app.modules.tenants.schemas import InviteMemberRequest, TenantMemberResponse, TenantResponse, TenantUpdateRequest
+  [1m[94m|[0m [1m[91m|______________________________________________________________________________________________________________________^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m  [0m [1m[94m|[0m
+[1m[94m6 [0m [1m[94m|[0m
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.modules.tenants.schemas import InviteMemberRequest, TenantMemberResponse, TenantResponse, TenantUpdateRequest
+[0m[1m[94m7 [0m [1m[32m+[0m [32mfrom app.modules.tenants.schemas import (
+[0m[1m[94m8 [0m [1m[32m+[0m [32m    InviteMemberRequest,
+[0m[1m[94m9 [0m [1m[32m+[0m [32m    TenantMemberResponse,
+[0m[1m[94m10[0m [1m[32m+[0m [32m    TenantResponse,
+[0m[1m[94m11[0m [1m[32m+[0m [32m    TenantUpdateRequest,
+[0m[1m[94m12[0m [1m[32m+[0m [32m)
+[0m[1m[94m13[0m [1m[94m|[0m
+[1m[94m  [0m [1m[94m|[0m
+
+[1m[91mE501[0m[1m Line too long (118 > 100)[0m
+ [1m[94m--> [0mapp\modules\tenants\service.py:7:101
+  [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m from sqlalchemy.ext.asyncio import AsyncSession
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m from app.modules.tenants.schemas import InviteMemberRequest, TenantMemberResponse, TenantResponse, TenantUpdateRequest
+  [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^^^^^^^^^^^^[0m
+
+[1m[91mE501[0m[1m Line too long (107 > 100)[0m
+  [1m[94m--> [0mapp\modules\websocket\service.py:15:101
+   [1m[94m|[0m
+[1m[94m13[0m [1m[94m|[0m         raise NotImplementedError
+[1m[94m14[0m [1m[94m|[0m
+[1m[94m15[0m [1m[94m|[0m     async def broadcast_dashboard_metrics(self, tenant_id: UUID, payload: DashboardMetricsPayload) -> None:
+   [1m[94m|[0m                                                                                                     [1m[91m^^^^^^^[0m
+[1m[94m16[0m [1m[94m|[0m         # TODO: Push metrics to dashboard WebSocket connections
+[1m[94m17[0m [1m[94m|[0m         raise NotImplementedError
+   [1m[94m|[0m
+
+[1m[91mUP046[0m[1m Generic class `BaseRepository` uses `Generic` subclass instead of type parameters[0m
+  [1m[94m--> [0mapp\repositories\base.py:14:22
+   [1m[94m|[0m
+[1m[94m14[0m [1m[94m|[0m class BaseRepository(Generic[ModelT]):
+   [1m[94m|[0m                      [1m[91m^^^^^^^^^^^^^^^[0m
+[1m[94m15[0m [1m[94m|[0m     """Generic async repository with tenant isolation."""
+   [1m[94m|[0m
+[1m[96mhelp[0m[1m: Use type parameters[0m
+
+[1m[91mE501[0m[1m Line too long (101 > 100)[0m
+  [1m[94m--> [0mapp\repositories\base.py:17:101
+   [1m[94m|[0m
+[1m[94m15[0m [1m[94m|[0m     """Generic async repository with tenant isolation."""
+[1m[94m16[0m [1m[94m|[0m
+[1m[94m17[0m [1m[94m|[0m     def __init__(self, db: AsyncSession, model: type[ModelT], tenant_id: UUID | None = None) -> None:
+   [1m[94m|[0m                                                                                                     [1m[91m^[0m
+[1m[94m18[0m [1m[94m|[0m         self._db = db
+[1m[94m19[0m [1m[94m|[0m         self._model = model
+   [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `sqlalchemy.select` imported but unused[0m
+ [1m[94m--> [0mapp\repositories\call.py:5:24
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from uuid import UUID
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m from sqlalchemy import select
+  [1m[94m|[0m                        [1m[91m^^^^^^[0m
+[1m[94m6[0m [1m[94m|[0m from sqlalchemy.ext.asyncio import AsyncSession
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Remove unused import: `sqlalchemy.select`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom sqlalchemy import select
+[0m[1m[94m5[0m [1m[94m|[0m from sqlalchemy.ext.asyncio import AsyncSession
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `uuid.UUID` imported but unused[0m
+ [1m[94m--> [0mapp\schemas\common.py:4:18
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from datetime import datetime
+[1m[94m4[0m [1m[94m|[0m from uuid import UUID
+  [1m[94m|[0m                  [1m[91m^^^^[0m
+[1m[94m5[0m [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m from pydantic import BaseModel, ConfigDict
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Remove unused import: `uuid.UUID`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from datetime import datetime
+[1m[94m [0m [1m[31m-[0m [31mfrom uuid import UUID
+[0m[1m[94m4[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mtests\unit\test_repositories.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Test repository layer."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m import pytest
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from app.repositories.base import BaseRepository
+[1m[94m6[0m [1m[94m|[0m [1m[91m|[0m from app.models import Agent
+  [1m[94m|[0m [1m[91m|____________________________^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[32m+[0m [32mfrom app.models import Agent
+[0m[1m[94m6[0m [1m[94m|[0m from app.repositories.base import BaseRepository
+[1m[94m [0m [1m[31m-[0m [31mfrom app.models import Agent
+[0m[1m[94m7[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `pytest` imported but unused[0m
+ [1m[94m--> [0mtests\unit\test_repositories.py:3:8
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m """Test repository layer."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m import pytest
+  [1m[94m|[0m        [1m[91m^^^^^^[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m from app.repositories.base import BaseRepository
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Remove unused import: `pytest`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mimport pytest
+[0m[1m[94m3[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mtests\unit\test_utils.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m """Unit tests for core utilities."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from app.utils.helpers import slugify, mask_phone_number, is_valid_uuid
+  [1m[94m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom app.utils.helpers import [0m[1m[31mslugify,[0m[0m[31m mask_phone_number, [0m[1m[31mis_valid_uuid[0m[0m[31m
+[0m[1m[94m3[0m [1m[32m+[0m [32mfrom app.utils.helpers import [0m[1m[32mis_valid_uuid,[0m[0m[32m mask_phone_number, [0m[1m[32mslugify[0m[0m[32m
+[0m[1m[94m4[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+Found 34 errors.
+[[36m*[0m] 17 fixable with the `--fix` option (2 hidden fixes can be enabled with the `--unsafe-fixes` option).
+EXIT: 1

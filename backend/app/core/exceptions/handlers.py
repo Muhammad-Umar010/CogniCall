@@ -47,6 +47,20 @@ class PaymentProviderError(CogniCallException):
         super().__init__(f"Payment provider '{provider}': {message}", code="PAYMENT_ERROR")
 
 
+class ConflictError(CogniCallException):
+    """Resource conflict (duplicate, state conflict)."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="CONFLICT")
+
+
+class ServiceUnavailableError(CogniCallException):
+    """External dependency not configured or unavailable."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="SERVICE_UNAVAILABLE")
+
+
 def cognicall_exception_handler(exc: CogniCallException) -> HTTPException:
     """Map domain exceptions to HTTP responses."""
     status_map = {
@@ -55,6 +69,12 @@ def cognicall_exception_handler(exc: CogniCallException) -> HTTPException:
         "FORBIDDEN": status.HTTP_403_FORBIDDEN,
         "TENANT_ISOLATION": status.HTTP_403_FORBIDDEN,
         "PAYMENT_ERROR": status.HTTP_502_BAD_GATEWAY,
+        "CONFLICT": status.HTTP_409_CONFLICT,
+        "SERVICE_UNAVAILABLE": status.HTTP_503_SERVICE_UNAVAILABLE,
+        "PROVIDER_NOT_CONFIGURED": status.HTTP_503_SERVICE_UNAVAILABLE,
+        "WEBHOOK_VERIFICATION_FAILED": status.HTTP_403_FORBIDDEN,
+        "TELEPHONY_ERROR": status.HTTP_502_BAD_GATEWAY,
+        "ROUTING_ERROR": status.HTTP_404_NOT_FOUND,
     }
     return HTTPException(
         status_code=status_map.get(exc.code, status.HTTP_500_INTERNAL_SERVER_ERROR),

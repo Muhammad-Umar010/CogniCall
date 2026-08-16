@@ -1,0 +1,16 @@
+"""Integration tests for API health and routing."""
+
+
+def test_api_v1_auth_login_requires_body(client):
+    response = client.post("/api/v1/auth/login")
+    assert response.status_code == 422
+
+
+def test_api_v1_agents_requires_auth(client):
+    response = client.get("/api/v1/agents/")
+    assert response.status_code == 401
+
+
+def test_api_v1_billing_requires_auth(client):
+    response = client.get("/api/v1/billing/plans")
+    assert response.status_code == 401

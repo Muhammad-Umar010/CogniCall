@@ -1,0 +1,101 @@
+"""Agent service layer."""
+
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config.settings import settings
+from app.core.exceptions.handlers import ForbiddenError, NotFoundError
+from app.models import Agent
+from app.modules.agents.schemas import AgentCreateRequest, AgentDeployRequest, AgentResponse, AgentUpdateRequest
+from app.repositories.agent import AgentRepository
+from app.utils.pagination import build_paginated_response
+
+
+class AgentService:
+    """Orchestrates AI voice agent CRUD and deployment configuration."""
+
+    def __init__(self, db: AsyncSession, tenant_id: UUID) -> None:
+        self._db = db
+        self._tenant_id = tenant_id
+        self._repo = AgentRepository(db, tenant_id)
+
+    def _to_response(self, agent: Agent) -> AgentResponse:
+        return AgentResponse.model_validate(agent)
+
+    async def list_agents(self, page: int = 1, page_size: int = 20) -> dict:
+        total = await self._repo.count()
+        offset = (page - 1) * page_size
+        agents = await self._repo.list_all(offset=offset, limit=page_size)
+        items = [self._to_response(a) for a in agents]
+        return build_paginated_response(items, total, page, page_size)
+
+    async def create_agent(self, data: AgentCreateRequest) -> AgentResponse:
+        count = await self._repo.count()
+        if count >= settings.MAX_AGENTS_PER_TENANT:
+            raise ForbiddenError(f"Maximum of {settings.MAX_AGENTS_PER_TENANT} agents per organization")
+        agent = Agent(
+            tenant_id=self._tenant_id,
+            name=data.name,
+            description=data.description,
+            voice_id=data.voice_id,
+            system_prompt=data.system_prompt,
+            status="draft",
+            is_active=False,
+        )
+        created = await self._repo.create(agent)
+        return self._to_response(created)
+
+    async def get_agent(self, agent_id: UUID) -> AgentResponse:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+        return self._to_response(agent)
+
+    async def update_agent(self, agent_id: UUID, data: AgentUpdateRequest) -> AgentResponse:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+        updates = data.model_dump(exclude_unset=True)
+        await self._repo.update_fields(agent, **updates)
+        return self._to_response(agent)
+
+    async def delete_agent(self, agent_id: UUID) -> None:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+        await self._repo.delete(agent)
+
+    async def deploy_agent(self, agent_id: UUID, data: AgentDeployRequest | None = None) -> dict:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+
+        from app.modules.telephony.factory import get_telephony_provider
+
+        telephony = get_telephony_provider()
+        phone_number = data.phone_number if data else None
+
+        agent.status = "active" if telephony.is_configured() else "pending_telephony"
+        agent.is_active = True
+        if phone_number:
+            agent.phone_number = phone_number
+        elif not agent.phone_number and settings.TWILIO_PHONE_NUMBER:
+            agent.phone_number = settings.TWILIO_PHONE_NUMBER
+
+        await self._db.flush()
+        await self._db.refresh(agent)
+
+        telephony_status = "configured" if telephony.is_configured() else "not_configured"
+        message = (
+            "Agent deployed and active for telephony."
+            if telephony.is_configured()
+            else "Agent saved as pending_telephony. Configure Twilio credentials to place or receive calls."
+        )
+        return {
+            "agent": self._to_response(agent).model_dump(),
+            "message": message,
+            "phone_number": agent.phone_number,
+            "telephony_status": telephony_status,
+            "telephony_provider": telephony.provider_name,
+        }

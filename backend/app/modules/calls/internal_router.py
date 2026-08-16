@@ -1,0 +1,218 @@
+"""Internal call APIs for ai-services (transcript, events, lifecycle)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.api.deps import DbSession
+from app.core.config.settings import settings
+from app.core.exceptions.handlers import NotFoundError
+from app.models import Call
+from app.modules.calls.events import emit_call_event
+from app.modules.calls.state_machine import TERMINAL_STATUSES, apply_transition
+from app.repositories.telephony_call import TelephonyCallRepository
+from app.repositories.transcript import TranscriptRepository
+
+router = APIRouter()
+
+
+async def verify_internal_token(
+    x_internal_token: Annotated[str | None, Header()] = None,
+) -> None:
+    if not settings.INTERNAL_API_KEY:
+        return
+    if not x_internal_token or x_internal_token != settings.INTERNAL_API_KEY:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
+
+
+class TranscriptSegmentRequest(BaseModel):
+    tenant_id: UUID
+    speaker: str = Field(min_length=1, max_length=50)
+    role: str = Field(min_length=1, max_length=50)
+    text: str = Field(min_length=1)
+    sequence: int | None = None
+    is_final: bool = True
+    dedup_key: str | None = None
+
+
+class CallEventRequest(BaseModel):
+    tenant_id: UUID
+    event_type: str = Field(min_length=1, max_length=100)
+    payload: dict[str, Any] | None = None
+    dedup_key: str | None = None
+
+
+class CallFinalizeRequest(BaseModel):
+    tenant_id: UUID
+    conversation_id: str | None = None
+    status: str | None = None
+    failure_reason: str | None = None
+
+
+class ConversationLinkRequest(BaseModel):
+    tenant_id: UUID
+    conversation_id: str
+
+
+async def _get_call_for_tenant(db: DbSession, call_id: UUID, tenant_id: UUID) -> Call:
+    repo = TelephonyCallRepository(db)
+    call = await repo.get_by_id(call_id)
+    if call is None or call.tenant_id != tenant_id:
+        raise NotFoundError("Call", str(call_id))
+    return call
+
+
+@router.post(
+    "/calls/{call_id}/transcript",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def internal_append_transcript(
+    call_id: UUID,
+    body: TranscriptSegmentRequest,
+    db: DbSession,
+) -> None:
+    call = await _get_call_for_tenant(db, call_id, body.tenant_id)
+    repo = TranscriptRepository(db, body.tenant_id)
+
+    sequence = body.sequence
+    if sequence is None:
+        sequence = await repo.next_sequence(call_id)
+
+    await repo.upsert_final_segment(
+        call_id=call_id,
+        sequence=sequence,
+        speaker=body.speaker,
+        role=body.role,
+        text=body.text,
+        is_final=body.is_final,
+    )
+
+    if body.is_final:
+        segments = await repo.list_by_call(call_id)
+        call.transcript = "\n".join(
+            f"{s.speaker}: {s.text}" for s in segments if s.is_final
+        )
+        await db.flush()
+
+        await emit_call_event(
+            db,
+            tenant_id=body.tenant_id,
+            call_id=call_id,
+            event_type="call.transcript.final",
+            payload={
+                "sequence": sequence,
+                "speaker": body.speaker,
+                "role": body.role,
+                "text": body.text,
+            },
+            dedup_key=body.dedup_key,
+        )
+    else:
+        await emit_call_event(
+            db,
+            tenant_id=body.tenant_id,
+            call_id=call_id,
+            event_type="call.transcript.partial",
+            payload={
+                "sequence": sequence,
+                "speaker": body.speaker,
+                "role": body.role,
+                "text": body.text,
+            },
+            dedup_key=body.dedup_key,
+            broadcast=True,
+        )
+
+
+@router.post(
+    "/calls/{call_id}/events",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def internal_emit_call_event(
+    call_id: UUID,
+    body: CallEventRequest,
+    db: DbSession,
+) -> None:
+    await _get_call_for_tenant(db, call_id, body.tenant_id)
+    await emit_call_event(
+        db,
+        tenant_id=body.tenant_id,
+        call_id=call_id,
+        event_type=body.event_type,
+        payload=body.payload,
+        dedup_key=body.dedup_key,
+    )
+
+
+@router.post(
+    "/calls/{call_id}/conversation",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def internal_link_conversation(
+    call_id: UUID,
+    body: ConversationLinkRequest,
+    db: DbSession,
+) -> None:
+    call = await _get_call_for_tenant(db, call_id, body.tenant_id)
+    call.conversation_id = body.conversation_id
+    await db.flush()
+
+
+@router.post(
+    "/calls/{call_id}/finalize",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def internal_finalize_call(
+    call_id: UUID,
+    body: CallFinalizeRequest,
+    db: DbSession,
+) -> None:
+    call = await _get_call_for_tenant(db, call_id, body.tenant_id)
+    now = datetime.now(UTC)
+
+    if body.conversation_id:
+        call.conversation_id = body.conversation_id
+
+    if body.status:
+        call.status = apply_transition(call.status, body.status)
+
+    if body.failure_reason:
+        call.failure_reason = body.failure_reason
+
+    if call.status in TERMINAL_STATUSES and call.ended_at is None:
+        call.ended_at = now
+        if call.started_at:
+            call.duration_seconds = max(0, int((now - call.started_at).total_seconds()))
+
+    await db.flush()
+
+    await emit_call_event(
+        db,
+        tenant_id=body.tenant_id,
+        call_id=call_id,
+        event_type=f"call.{call.status}",
+        payload={
+            "status": call.status,
+            "duration_seconds": call.duration_seconds,
+            "failure_reason": call.failure_reason,
+        },
+    )
+
+    await db.commit()
+
+    if call.status in TERMINAL_STATUSES:
+        from app.modules.intelligence.processor import _process_call_intelligence
+        from app.repositories.intelligence import IntelligenceRepository
+
+        existing = await IntelligenceRepository(db, body.tenant_id).get_by_call_id(call_id)
+        if existing is None or existing.processing_status not in ("completed", "processing"):
+            await _process_call_intelligence(call_id, body.tenant_id)

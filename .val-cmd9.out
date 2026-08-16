@@ -1,0 +1,11 @@
+﻿.\.venv\Scripts\pytest : ImportError while loading conftest 'C:\Users\Umer\CogniCall\backend\tests\conftest.py'.
+At C:\Users\Umer\AppData\Local\Temp\ps-script-44e11546-7c3f-49ae-a0e5-959fe3020f8b.ps1:110 char:47
++ ... all\backend; .\.venv\Scripts\pytest tests/ -v --tb=short 2>&1 | Out-F ...
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ImportError whi...s\conftest.py'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+tests\conftest.py:6: in <module>
+    from app.main import app
+E   ModuleNotFoundError: No module named 'app'
+EXIT: 4

@@ -9,7 +9,10 @@ def test_slugify():
 
 
 def test_mask_phone_number():
-    assert mask_phone_number("+1234567890") == "+1*******7890"
+    # Preserves first 2 and last 4 characters; masks len(phone) - 6 middle chars.
+    assert mask_phone_number("+1234567890") == "+1*****7890"
+    assert mask_phone_number("123") == "***"
+    assert mask_phone_number("+441234567890") == "+4*******7890"
 
 
 def test_is_valid_uuid():

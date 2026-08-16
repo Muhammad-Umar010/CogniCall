@@ -2,28 +2,38 @@
 
 from fastapi import APIRouter
 
+from app.api.deps import CurrentUser, DbSession
+from app.modules.integrations.schemas import (
+    IntegrationConnectRequest,
+    IntegrationProviderResponse,
+    IntegrationStatusResponse,
+)
+from app.modules.integrations.service import IntegrationService
+
 router = APIRouter()
 
 
-@router.get("/")
-async def list_integrations() -> dict[str, str]:
-    """List available and connected integrations."""
-    return {"message": "List integrations — not yet implemented"}
+@router.get("/", response_model=list[IntegrationProviderResponse])
+async def list_integrations(user: CurrentUser, db: DbSession) -> list[IntegrationProviderResponse]:
+    return await IntegrationService(db, user.tenant_id).list_integrations()
 
 
-@router.post("/{provider}/connect")
-async def connect_integration(provider: str) -> dict[str, str]:
-    """Connect a new integration provider."""
-    return {"message": f"Connect {provider} — not yet implemented"}
+@router.post("/{provider}/connect", response_model=IntegrationStatusResponse)
+async def connect_integration(
+    provider: str, data: IntegrationConnectRequest, user: CurrentUser, db: DbSession
+) -> IntegrationStatusResponse:
+    return await IntegrationService(db, user.tenant_id).connect(provider, data)
 
 
-@router.delete("/{provider}/disconnect")
-async def disconnect_integration(provider: str) -> dict[str, str]:
-    """Disconnect an integration provider."""
-    return {"message": f"Disconnect {provider} — not yet implemented"}
+@router.delete("/{provider}/disconnect", response_model=IntegrationStatusResponse)
+async def disconnect_integration(
+    provider: str, user: CurrentUser, db: DbSession
+) -> IntegrationStatusResponse:
+    return await IntegrationService(db, user.tenant_id).disconnect(provider)
 
 
-@router.get("/{provider}/status")
-async def integration_status(provider: str) -> dict[str, str]:
-    """Check integration connection status."""
-    return {"message": f"Status for {provider} — not yet implemented"}
+@router.get("/{provider}/status", response_model=IntegrationStatusResponse)
+async def integration_status(
+    provider: str, user: CurrentUser, db: DbSession
+) -> IntegrationStatusResponse:
+    return await IntegrationService(db, user.tenant_id).get_status(provider)

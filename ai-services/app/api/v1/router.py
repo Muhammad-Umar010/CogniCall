@@ -1,25 +1,99 @@
 """AI Services API v1 router."""
 
-from fastapi import APIRouter
+from typing import Annotated
 
-router = APIRouter()
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.responses import Response
+
+from app.api.deps import get_ai_service, verify_internal_token
+from app.providers.factory import get_llm_provider, get_stt_provider, get_tts_provider
+from app.schemas.requests import (
+    AgentExecuteRequest,
+    AgentExecuteResponse,
+    ChatRequest,
+    ChatResponse,
+    EmbedRequest,
+    EmbedResponse,
+    ProviderStatusResponse,
+    SynthesizeRequest,
+    TranscribeRequest,
+    TranscribeResponse,
+    VoiceSessionRequest,
+    VoiceSessionResponse,
+)
+from app.services.ai_service import AIService
+from app.services.embedding_service import EmbeddingService
+
+router = APIRouter(dependencies=[Depends(verify_internal_token)])
 
 
-@router.post("/transcribe")
-async def transcribe_audio() -> dict[str, str]:
-    return {"message": "Transcribe — not yet implemented"}
+@router.get("/providers/status", response_model=ProviderStatusResponse)
+async def provider_status() -> ProviderStatusResponse:
+    llm = get_llm_provider()
+    stt = get_stt_provider()
+    tts = get_tts_provider()
+    return ProviderStatusResponse(
+        llm={"provider": llm.provider_name, "configured": llm.is_configured()},
+        stt={"provider": stt.provider_name, "configured": stt.is_configured()},
+        tts={"provider": tts.provider_name, "configured": tts.is_configured()},
+    )
+
+
+@router.post("/transcribe", response_model=TranscribeResponse)
+async def transcribe_audio(
+    service: Annotated[AIService, Depends(get_ai_service)],
+    file: UploadFile | None = File(None),
+    language: str = Form("en"),
+    audio_url: str | None = Form(None),
+) -> TranscribeResponse:
+    audio_bytes: bytes | None = None
+    content_type = file.content_type if file else None
+    if file is not None:
+        audio_bytes = await file.read()
+    request = TranscribeRequest(
+        audio_url=audio_url,
+        language=language,
+        content_type=content_type,
+    )
+    return await service.transcribe(request, audio_bytes=audio_bytes)
 
 
 @router.post("/synthesize")
-async def synthesize_speech() -> dict[str, str]:
-    return {"message": "Synthesize — not yet implemented"}
+async def synthesize_speech(
+    request: SynthesizeRequest,
+    service: Annotated[AIService, Depends(get_ai_service)],
+) -> Response:
+    audio, content_type = await service.synthesize(request)
+    return Response(content=audio, media_type=content_type)
 
 
-@router.post("/chat")
-async def chat_completion() -> dict[str, str]:
-    return {"message": "Chat — not yet implemented"}
+@router.post("/chat", response_model=ChatResponse)
+async def chat_completion(
+    request: ChatRequest,
+    service: Annotated[AIService, Depends(get_ai_service)],
+) -> ChatResponse:
+    return await service.chat(request)
 
 
-@router.post("/voice-agent/session")
-async def start_voice_session() -> dict[str, str]:
-    return {"message": "Voice agent session — not yet implemented"}
+@router.post("/agent/execute", response_model=AgentExecuteResponse)
+async def execute_agent(
+    request: AgentExecuteRequest,
+    service: Annotated[AIService, Depends(get_ai_service)],
+) -> AgentExecuteResponse:
+    return await service.execute_agent(request)
+
+
+@router.post("/embed", response_model=EmbedResponse)
+async def embed_texts(request: EmbedRequest) -> EmbedResponse:
+    service = EmbeddingService()
+    vectors, model = await service.embed_texts(request.texts)
+    dimensions = len(vectors[0]) if vectors else 0
+    return EmbedResponse(embeddings=vectors, model=model, dimensions=dimensions)
+
+
+@router.post("/voice-agent/session", response_model=VoiceSessionResponse)
+async def start_voice_session(
+    request: VoiceSessionRequest,
+    service: Annotated[AIService, Depends(get_ai_service)],
+) -> VoiceSessionResponse:
+    return await service.start_voice_session(request)

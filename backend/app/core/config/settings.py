@@ -1,10 +1,10 @@
 """Application settings loaded from environment variables."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, PostgresDsn, RedisDsn, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -56,8 +56,10 @@ class Settings(BaseSettings):
     # Payment
     PAYMENT_PROVIDER: Literal["paddle", "lemon_squeezy", "paypal", "stripe"] = "paddle"
 
-    # CORS
-    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+    # CORS — comma-separated origins in .env (e.g. http://localhost:3000,http://localhost:8000)
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
+        default=["http://localhost:3000"]
+    )
 
     # Logging
     LOG_LEVEL: str = "INFO"
@@ -66,6 +68,43 @@ class Settings(BaseSettings):
     # Multi-tenancy
     DEFAULT_TENANT_PLAN: str = "free"
     MAX_AGENTS_PER_TENANT: int = 10
+
+    # Document uploads
+    DOCUMENTS_UPLOAD_DIR: str = "/app/uploads/documents"
+    MAX_DOCUMENT_SIZE_MB: int = 25
+    ALLOWED_DOCUMENT_TYPES: Annotated[list[str], NoDecode] = Field(
+        default=[
+            "application/pdf",
+            "text/plain",
+            "text/markdown",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ]
+    )
+
+    # RAG / knowledge
+    INTERNAL_API_KEY: str = ""
+    CHUNK_SIZE: int = 1000
+    CHUNK_OVERLAP: int = 200
+    EMBEDDING_DIMENSIONS: int = 1536
+    KNOWLEDGE_TOP_K: int = 5
+    KNOWLEDGE_SIMILARITY_THRESHOLD: float = 0.3
+
+    # Telephony
+    TELEPHONY_PROVIDER: str = "twilio"
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_PHONE_NUMBER: str = ""
+    TELEPHONY_WEBHOOK_BASE_URL: str = "http://localhost:8000"
+    AI_SERVICES_WS_URL: str = "ws://localhost:8001"
+    TELEPHONY_RECORDING_ENABLED: bool = False
+    TELEPHONY_MEDIA_TOKEN_TTL_SECONDS: int = 3600
+
+    @field_validator("ALLOWED_DOCUMENT_TYPES", mode="before")
+    @classmethod
+    def parse_allowed_document_types(cls, v: str | list[str]) -> list[str]:
+        if isinstance(v, str):
+            return [item.strip() for item in v.split(",")]
+        return v
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

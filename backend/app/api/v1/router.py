@@ -11,7 +11,11 @@ from app.modules.agents.router import router as agents_router
 from app.modules.calls.router import router as calls_router
 from app.modules.tenants.router import router as tenants_router
 from app.modules.users.router import router as users_router
+from app.modules.documents.router import router as documents_router
 from app.modules.handoff.router import router as handoff_router
+from app.modules.calls.internal_router import router as calls_internal_router
+from app.modules.knowledge.router import router as internal_router
+from app.modules.telephony.router import router as telephony_router
 
 api_v1_router = APIRouter()
 
@@ -23,5 +27,9 @@ api_v1_router.include_router(calls_router, prefix="/calls", tags=["Calls"])
 api_v1_router.include_router(analytics_router, prefix="/analytics", tags=["Analytics"])
 api_v1_router.include_router(billing_router, prefix="/billing", tags=["Billing"])
 api_v1_router.include_router(integrations_router, prefix="/integrations", tags=["Integrations"])
+api_v1_router.include_router(documents_router, prefix="/documents", tags=["Documents"])
+api_v1_router.include_router(internal_router, prefix="/internal", tags=["Internal"])
+api_v1_router.include_router(calls_internal_router, prefix="/internal", tags=["Internal"])
+api_v1_router.include_router(telephony_router, prefix="/telephony", tags=["Telephony"])
 api_v1_router.include_router(handoff_router, prefix="/handoff", tags=["Handoff"])
 api_v1_router.include_router(websocket_router, prefix="/ws", tags=["WebSocket"])

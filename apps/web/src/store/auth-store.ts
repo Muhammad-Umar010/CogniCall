@@ -1,18 +1,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-
-interface User {
-  id: string;
-  email: string;
-  fullName: string;
-  role: string;
-}
+import type { Tenant, User } from "@/types";
+import { clearAuthCookie, setAuthCookie } from "@/lib/auth-cookies";
 
 interface AuthState {
   user: User | null;
+  tenant: Tenant | null;
   accessToken: string | null;
   refreshToken: string | null;
-  setAuth: (user: User, accessToken: string, refreshToken: string) => void;
+  setAuth: (user: User, accessToken: string, refreshToken: string, tenant?: Tenant | null) => void;
+  setUser: (user: User) => void;
+  setTenant: (tenant: Tenant | null) => void;
   clearAuth: () => void;
   isAuthenticated: () => boolean;
 }
@@ -21,13 +19,21 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
       user: null,
+      tenant: null,
       accessToken: null,
       refreshToken: null,
-      setAuth: (user, accessToken, refreshToken) =>
-        set({ user, accessToken, refreshToken }),
-      clearAuth: () => set({ user: null, accessToken: null, refreshToken: null }),
+      setAuth: (user, accessToken, refreshToken, tenant = null) => {
+        setAuthCookie(accessToken);
+        set({ user, accessToken, refreshToken, tenant });
+      },
+      setUser: (user) => set({ user }),
+      setTenant: (tenant) => set({ tenant }),
+      clearAuth: () => {
+        clearAuthCookie();
+        set({ user: null, tenant: null, accessToken: null, refreshToken: null });
+      },
       isAuthenticated: () => !!get().accessToken,
     }),
-    { name: "cognicall-auth" }
+    { name: "cognicall-auth-store" }
   )
 );

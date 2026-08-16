@@ -1,0 +1,20 @@
+﻿
+> @cognicall/web@0.1.0 lint
+> next lint
+
+node.exe : 'next' is not recognized as an internal or external command,
+At C:\Program Files\nodejs\npm.ps1:29 char:3
++   & $NODE_EXE $NPM_CLI_JS $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ('next' is not r...ternal command,:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+operable program or batch file.
+npm error Lifecycle script `lint` failed with error:
+npm error code 1
+npm error path C:\Users\Umer\CogniCall\apps\web
+npm error workspace @cognicall/web@0.1.0
+npm error location C:\Users\Umer\CogniCall\apps\web
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c next lint
+EXIT: 1

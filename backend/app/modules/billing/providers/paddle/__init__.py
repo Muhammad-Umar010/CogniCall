@@ -1,0 +1,1 @@
+"""Paddle payment provider."""

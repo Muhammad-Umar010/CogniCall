@@ -1,6 +1,8 @@
 export const APP_NAME = "CogniCall";
 export const API_VERSION = "v1";
 
+export * from "./api-endpoints";
+
 export const AGENT_STATUSES = ["draft", "active", "paused", "archived"] as const;
 export const CALL_DIRECTIONS = ["inbound", "outbound"] as const;
 export const USER_ROLES = ["owner", "admin", "member"] as const;

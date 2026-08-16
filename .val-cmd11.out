@@ -1,0 +1,15 @@
+﻿.\.venv\Scripts\python : Traceback (most recent call last):
+At C:\Users\Umer\AppData\Local\Temp\ps-script-35b538a8-44eb-430c-b2e6-cdfa28566fff.ps1:110 char:51
++ ... i-services; .\.venv\Scripts\python -c "from app.main import app; prin ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "<string>", line 1, in <module>
+    from app.main import app; print('ai-services import OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Umer\CogniCall\ai-services\app\main.py", line 9, in <module>
+    from app.api.v1.router import api_v1_router
+ImportError: cannot import name 'api_v1_router' from 'app.api.v1.router' 
+(C:\Users\Umer\CogniCall\ai-services\app\api\v1\router.py)
+EXIT: 1

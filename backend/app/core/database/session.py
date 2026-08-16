@@ -29,9 +29,10 @@ class Base(DeclarativeBase):
 
 
 async def init_db() -> None:
-    """Initialize database connection pool."""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    """Initialize database and apply Alembic migrations."""
+    from app.core.database.migrations import run_migrations
+
+    await run_migrations()
 
 
 async def close_db() -> None:

@@ -1,6 +1,8 @@
+import { parseApiError } from "./api/errors";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-interface RequestOptions extends RequestInit {
+export interface RequestOptions extends RequestInit {
   token?: string;
 }
 
@@ -28,11 +30,17 @@ class ApiClient {
       ...rest,
     });
 
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    if (response.status === 204) {
+      return undefined as T;
     }
 
-    return response.json();
+    const body = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw parseApiError(response.status, body);
+    }
+
+    return body as T;
   }
 
   get<T>(endpoint: string, options?: RequestOptions) {

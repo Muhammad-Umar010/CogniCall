@@ -1,6 +1,7 @@
 """AI Services configuration."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -10,13 +11,50 @@ class Settings(BaseSettings):
 
     APP_ENV: str = "development"
     APP_DEBUG: bool = False
-    REDIS_URL: str = "redis://localhost:6379/1"
+    LOG_LEVEL: str = "INFO"
 
+    REDIS_URL: str = "redis://localhost:6379/1"
+    PROMPTS_DIR: str = ""
+
+    # Internal service auth (backend → ai-services)
+    INTERNAL_API_KEY: str = ""
+
+    # JWT (voice WebSocket — shared with backend)
+    JWT_SECRET_KEY: str = ""
+    JWT_ALGORITHM: str = "HS256"
+
+    # Backend API (ai-services → backend for knowledge retrieval)
+    BACKEND_URL: str = "http://localhost:8000"
+
+    # Voice engine
+    VOICE_SESSION_TTL_SECONDS: int = 3600
+    VOICE_TURN_TIMEOUT_SECONDS: float = 120.0
+
+    # Provider credentials
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o"
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    OPENAI_TIMEOUT_SECONDS: float = 60.0
+    OPENAI_MAX_RETRIES: int = 2
+
     ELEVENLABS_API_KEY: str = ""
-    ELEVENLABS_VOICE_ID: str = ""
+    ELEVENLABS_VOICE_ID: str = "21m00Tcm4TlvDq8ikWAM"
+    ELEVENLABS_MODEL: str = "eleven_multilingual_v2"
+    ELEVENLABS_TIMEOUT_SECONDS: float = 60.0
+
     DEEPGRAM_API_KEY: str = ""
+    DEEPGRAM_MODEL: str = "nova-2"
+    DEEPGRAM_TIMEOUT_SECONDS: float = 60.0
+
+    # Conversation limits
+    MAX_CONVERSATION_MESSAGES: int = 50
+    CONVERSATION_TTL_SECONDS: int = 3600
+
+    @property
+    def prompts_path(self) -> Path:
+        if self.PROMPTS_DIR:
+            return Path(self.PROMPTS_DIR)
+        return Path(__file__).resolve().parent.parent.parent.parent / "prompts"
 
 
 @lru_cache

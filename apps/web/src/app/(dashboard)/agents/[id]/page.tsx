@@ -1,0 +1,94 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { useParams } from "next/navigation";
+import { PageHeader } from "@/components/shared/page-header";
+import {
+  BackendPendingBanner,
+  ErrorState,
+  LoadingState,
+} from "@/components/shared/status-states";
+import { AgentForm, type AgentFormValues } from "@/components/features/agents/agent-form";
+import { AgentDeployPanel } from "@/components/features/agents/agent-deploy-panel";
+import { useAsyncQuery } from "@/hooks/use-async-query";
+import { useAuthStore } from "@/store/auth-store";
+import { getAgent, updateAgent } from "@/lib/api/services/agents";
+import { ApiError } from "@/lib/api/errors";
+import { toast } from "@/hooks/use-toast";
+
+export default function AgentDetailPage() {
+  const params = useParams();
+  const id = params.id as string;
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const [saving, setSaving] = useState(false);
+
+  const fetchAgent = useCallback((token: string) => getAgent(token, id), [id]);
+  const { data: agent, loading, error, backendPending, refresh } = useAsyncQuery(fetchAgent);
+
+  const handleSubmit = async (values: AgentFormValues) => {
+    if (!accessToken) return;
+    setSaving(true);
+    try {
+      await updateAgent(accessToken, id, {
+        name: values.name,
+        description: values.description || undefined,
+        voiceId: values.voiceId || undefined,
+        systemPrompt: values.systemPrompt || undefined,
+        status: values.status,
+        isActive: values.isActive,
+      });
+      toast({ title: "Agent updated", description: "Changes saved successfully." });
+      await refresh();
+    } catch (err) {
+      toast({
+        title: "Failed to update agent",
+        description: err instanceof ApiError ? err.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title={agent?.name ?? "Edit Agent"}
+        description="Update agent configuration and status."
+      />
+
+      {backendPending && (
+        <div className="mb-6">
+          <BackendPendingBanner feature="Agent details" message={error ?? undefined} />
+        </div>
+      )}
+
+      {loading && <LoadingState message="Loading agent..." />}
+
+      {error && !backendPending && !loading && (
+        <ErrorState message={error} onRetry={() => void refresh()} />
+      )}
+
+      {!loading && agent && !backendPending && (
+        <>
+          <AgentForm
+            initialValues={{
+              name: agent.name,
+              description: agent.description ?? "",
+              voiceId: agent.voiceId ?? "",
+              systemPrompt: "",
+              isActive: agent.isActive,
+              status: agent.status,
+            }}
+            onSubmit={handleSubmit}
+            submitLabel="Save Changes"
+            loading={saving}
+          />
+          {accessToken && (
+            <AgentDeployPanel accessToken={accessToken} agent={agent} onDeployed={() => void refresh()} />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

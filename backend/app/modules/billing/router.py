@@ -1,41 +1,52 @@
 """Billing API routes."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, status
+
+from app.api.deps import CurrentUser, DbSession
+from app.modules.billing.schemas import (
+    CheckoutRequest,
+    CheckoutResponse,
+    CustomerPortalResponse,
+    SubscriptionPlanResponse,
+    SubscriptionResponse,
+)
+from app.modules.billing.service import BillingService
 
 router = APIRouter()
 
 
-@router.get("/plans")
-async def list_plans() -> dict[str, str]:
-    """List available subscription plans."""
-    return {"message": "List plans — not yet implemented"}
+@router.get("/plans", response_model=list[SubscriptionPlanResponse])
+async def list_plans(user: CurrentUser, db: DbSession) -> list[SubscriptionPlanResponse]:
+    return await BillingService(db, user.tenant_id, user.email).list_plans()
 
 
-@router.post("/checkout")
-async def create_checkout() -> dict[str, str]:
-    """Create a checkout session via the active payment provider."""
-    return {"message": "Create checkout — not yet implemented"}
+@router.post("/checkout", response_model=CheckoutResponse)
+async def create_checkout(
+    data: CheckoutRequest, user: CurrentUser, db: DbSession
+) -> CheckoutResponse:
+    return await BillingService(db, user.tenant_id, user.email).create_checkout(data)
 
 
-@router.get("/subscription")
-async def get_subscription() -> dict[str, str]:
-    """Get current tenant subscription status."""
-    return {"message": "Get subscription — not yet implemented"}
+@router.get("/subscription", response_model=SubscriptionResponse)
+async def get_subscription(user: CurrentUser, db: DbSession) -> SubscriptionResponse:
+    return await BillingService(db, user.tenant_id, user.email).get_subscription()
 
 
-@router.post("/subscription/cancel")
-async def cancel_subscription() -> dict[str, str]:
-    """Cancel the current subscription."""
-    return {"message": "Cancel subscription — not yet implemented"}
+@router.post("/subscription/cancel", response_model=SubscriptionResponse)
+async def cancel_subscription(user: CurrentUser, db: DbSession) -> SubscriptionResponse:
+    return await BillingService(db, user.tenant_id, user.email).cancel_subscription()
 
 
-@router.get("/portal")
-async def customer_portal() -> dict[str, str]:
-    """Get customer billing portal URL."""
-    return {"message": "Customer portal — not yet implemented"}
+@router.get("/portal", response_model=CustomerPortalResponse)
+async def customer_portal(user: CurrentUser, db: DbSession) -> CustomerPortalResponse:
+    return await BillingService(db, user.tenant_id, user.email).customer_portal()
 
 
 @router.post("/webhooks/{provider}")
-async def payment_webhook(provider: str, request: Request) -> dict[str, str]:
-    """Handle payment provider webhook events."""
-    return {"message": f"Webhook for {provider} — not yet implemented"}
+async def payment_webhook(provider: str, request: Request) -> dict:
+    """Payment webhooks require configured provider credentials and signature verification."""
+    return {
+        "message": f"Webhook handler for {provider} requires payment provider configuration",
+        "provider": provider,
+        "status": "not_configured",
+    }

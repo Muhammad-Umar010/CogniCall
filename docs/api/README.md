@@ -60,4 +60,6 @@ Base URL: `http://localhost:8001/api/v1`
 | POST | `/transcribe` | Speech-to-text |
 | POST | `/synthesize` | Text-to-speech |
 | POST | `/chat` | LLM completion |
+| POST | `/agent/execute` | Agent turn execution |
 | POST | `/voice-agent/session` | Start voice session |
+| GET | `/providers/status` | Provider configuration status |

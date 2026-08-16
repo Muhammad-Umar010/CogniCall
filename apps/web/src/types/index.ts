@@ -18,7 +18,8 @@ export interface Agent {
   name: string;
   description?: string;
   voiceId?: string;
-  status: "draft" | "active" | "paused" | "archived";
+  phoneNumber?: string;
+  status: "draft" | "active" | "paused" | "archived" | "pending_telephony";
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -28,9 +29,29 @@ export interface Call {
   id: string;
   agentId: string;
   direction: "inbound" | "outbound";
-  status: "initiated" | "ringing" | "in_progress" | "completed" | "failed";
+  status:
+    | "queued"
+    | "initiating"
+    | "initiated"
+    | "ringing"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "cancelled";
   phoneNumber?: string;
+  fromNumber?: string;
+  toNumber?: string;
+  provider?: string;
+  providerCallId?: string;
+  failureReason?: string;
   durationSeconds?: number;
+  recordingUrl?: string;
+  recordingStatus?: string;
+  recordingSid?: string;
+  conversationId?: string;
+  startedAt?: string;
+  endedAt?: string;
+  queuedAt?: string;
   createdAt: string;
 }
 
@@ -54,4 +75,90 @@ export interface PaginatedResponse<T> {
   page: number;
   pageSize: number;
   pages: number;
+}
+
+export interface Document {
+  id: string;
+  filename: string;
+  originalFilename: string;
+  contentType: string;
+  fileSizeBytes: number;
+  status: "pending" | "processing" | "ready" | "failed";
+  chunkCount?: number;
+  processingError?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CallIntelligence {
+  callId: string;
+  processingStatus: "pending" | "processing" | "completed" | "failed" | "skipped";
+  processingError?: string;
+  summary?: string;
+  shortSummary?: string;
+  outcome?: string;
+  outcomeConfidence?: number;
+  outcomeReason?: string;
+  primaryIntent?: string;
+  intentConfidence?: number;
+  secondaryIntents?: string[];
+  overallSentiment?: string;
+  sentimentScore?: number;
+  sentimentConfidence?: number;
+  sentimentReason?: string;
+  topics: {
+    name: string;
+    confidence?: number;
+    referenceText?: string;
+  }[];
+  actionItems: {
+    id: string;
+    description: string;
+    priority?: string;
+    responsibleParty?: string;
+    status: string;
+  }[];
+  agentPerformance?: {
+    durationSeconds?: number;
+    customerTurnCount?: number;
+    agentTurnCount?: number;
+    toolUsageCount?: number;
+    knowledgeSearchCount?: number;
+    escalationOccurred?: boolean;
+    resolutionAchieved?: boolean;
+    measured: Record<string, string | number | boolean | null>;
+    evaluated: Record<string, string | null>;
+  };
+  quality?: {
+    qualityScore?: number;
+    dimensions: { name: string; score?: number; notes?: string }[];
+    modelProvider?: string;
+    modelName?: string;
+    promptVersion?: string;
+    generatedAt?: string;
+  };
+  handoff?: {
+    requestedHuman?: boolean;
+    handoffOccurred: boolean;
+    factualHandoffStatus?: string;
+    escalationIndicators: string[];
+    source: string;
+  };
+  ragAnalysis?: Record<string, unknown>;
+  modelProvider?: string;
+  modelName?: string;
+  promptVersion?: string;
+  processingVersion?: string;
+  generatedAt?: string;
+  configurationRequired?: string[];
+}
+
+export interface IntelligenceAnalytics {
+  resolutionRate: number;
+  escalationRate: number;
+  avgQualityScore: number | null;
+  sentimentDistribution: Record<string, number>;
+  topIntents: { intent: string; count: number }[];
+  topTopics: { topic: string; count: number }[];
+  completedIntelligenceCount: number;
 }

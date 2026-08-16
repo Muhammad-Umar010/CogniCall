@@ -1,0 +1,134 @@
+﻿[1m[91mUP035[0m [[1m[96m*[0m][1m Import from `collections.abc` instead: `AsyncGenerator`[0m
+ [1m[94m--> [0mapp\main.py:4:1
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from contextlib import asynccontextmanager
+[1m[94m4[0m [1m[94m|[0m from typing import AsyncGenerator
+  [1m[94m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[94m5[0m [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m from fastapi import FastAPI
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Import from `collections.abc`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from contextlib import asynccontextmanager
+[1m[94m [0m [1m[31m-[0m [31mfrom [0m[1m[31mtyping[0m[0m[31m import AsyncGenerator
+[0m[1m[94m4[0m [1m[32m+[0m [32mfrom [0m[1m[32mcollections.abc[0m[0m[32m import AsyncGenerator
+[0m[1m[94m5[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `app.core.config.settings` imported but unused[0m
+  [1m[94m--> [0mapp\main.py:10:29
+   [1m[94m|[0m
+[1m[94m 9[0m [1m[94m|[0m from app.api.v1.router import api_v1_router
+[1m[94m10[0m [1m[94m|[0m from app.core.config import settings
+   [1m[94m|[0m                             [1m[91m^^^^^^^^[0m
+[1m[96mhelp[0m[1m: Remove unused import: `app.core.config.settings`[0m
+[1m[94m  [0m [1m[94m|[0m
+[1m[94m9 [0m [1m[94m|[0m from app.api.v1.router import api_v1_router
+[1m[94m  [0m [1m[31m-[0m [31mfrom app.core.config import settings
+[0m[1m[94m10[0m [1m[94m|[0m
+[1m[94m  [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `typing.Any` imported but unused[0m
+ [1m[94m--> [0mapp\providers\base.py:4:20
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from abc import ABC, abstractmethod
+[1m[94m4[0m [1m[94m|[0m from typing import Any
+  [1m[94m|[0m                    [1m[91m^^^[0m
+[1m[96mhelp[0m[1m: Remove unused import: `typing.Any`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from abc import ABC, abstractmethod
+[1m[94m [0m [1m[31m-[0m [31mfrom typing import Any
+[0m[1m[94m4[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mUP035[0m [[1m[96m*[0m][1m Import from `collections.abc` instead: `AsyncGenerator`[0m
+ [1m[94m--> [0mapp\providers\deepgram\adapter.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m """Deepgram STT provider adapter."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from typing import Any, AsyncGenerator
+  [1m[94m|[0m [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m from app.core.config import settings
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Import from `collections.abc`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom typing import [0m[1m[31mAny,[0m[0m[31m AsyncGenerator
+[0m[1m[94m3[0m [1m[32m+[0m [32mfrom typing import [0m[1m[32mAny[0m[0m[32m
+[0m[1m[94m4[0m [1m[32m+[0m [1m[32mfrom collections.abc import[0m[0m[32m AsyncGenerator
+[0m[1m[94m5[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mtests\conftest.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """AI Services test suite."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m import pytest
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m from httpx import ASGITransport, AsyncClient
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m from app.main import app
+  [1m[94m|[0m [1m[91m|________________________^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m from httpx import ASGITransport, AsyncClient
+[1m[94m5[0m [1m[32m+[0m[32m
+[0m[1m[94m6[0m [1m[94m|[0m from app.main import app
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mI001[0m [[1m[96m*[0m][1m Import block is un-sorted or un-formatted[0m
+ [1m[94m--> [0mtests\unit\test_prompt_loader.py:3:1
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m   """Test prompt loader."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m [1m[91m/[0m from pathlib import Path
+[1m[94m4[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m5[0m [1m[94m|[0m [1m[91m|[0m import pytest
+[1m[94m6[0m [1m[94m|[0m [1m[91m|[0m
+[1m[94m7[0m [1m[94m|[0m [1m[91m|[0m from app.utils.prompt_loader import PromptLoader, PROMPTS_DIR
+  [1m[94m|[0m [1m[91m|_____________________________________________________________^[0m
+[1m[96mhelp[0m[1m: Organize imports[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom app.utils.prompt_loader import [0m[1m[31mPromptLoader,[0m[0m[31m [0m[1m[31mPROMPTS_DIR[0m[0m[31m
+[0m[1m[94m7[0m [1m[32m+[0m [32mfrom app.utils.prompt_loader import [0m[1m[32mPROMPTS_DIR,[0m[0m[32m [0m[1m[32mPromptLoader[0m[0m[32m
+[0m[1m[94m8[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `pathlib.Path` imported but unused[0m
+ [1m[94m--> [0mtests\unit\test_prompt_loader.py:3:21
+  [1m[94m|[0m
+[1m[94m1[0m [1m[94m|[0m """Test prompt loader."""
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from pathlib import Path
+  [1m[94m|[0m                     [1m[91m^^^^[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m import pytest
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Remove unused import: `pathlib.Path`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m2[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mfrom pathlib import Path
+[0m[1m[94m3[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+[1m[91mF401[0m [[1m[96m*[0m][1m `pytest` imported but unused[0m
+ [1m[94m--> [0mtests\unit\test_prompt_loader.py:5:8
+  [1m[94m|[0m
+[1m[94m3[0m [1m[94m|[0m from pathlib import Path
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m import pytest
+  [1m[94m|[0m        [1m[91m^^^^^^[0m
+[1m[94m6[0m [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m from app.utils.prompt_loader import PromptLoader, PROMPTS_DIR
+  [1m[94m|[0m
+[1m[96mhelp[0m[1m: Remove unused import: `pytest`[0m
+[1m[94m [0m [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m
+[1m[94m [0m [1m[31m-[0m [31mimport pytest
+[0m[1m[94m5[0m [1m[94m|[0m
+[1m[94m [0m [1m[94m|[0m
+
+Found 8 errors.
+[[36m*[0m] 8 fixable with the `--fix` option.
+EXIT: 1

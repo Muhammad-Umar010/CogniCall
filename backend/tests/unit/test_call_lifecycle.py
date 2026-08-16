@@ -1,0 +1,175 @@
+"""Internal call lifecycle API tests."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from starlette.testclient import TestClient
+
+from app.main import app
+from app.modules.telephony.factory import reset_telephony_provider, set_telephony_provider
+from app.modules.telephony.twilio.provider import TwilioTelephonyProvider
+from tests.unit.test_telephony import MockTwilioProvider
+
+API = "/api/v1"
+INTERNAL_HEADERS = {"X-Internal-Token": "test-internal-key"}
+
+
+@pytest.fixture(autouse=True)
+def internal_api_key(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_KEY", "test-internal-key")
+    from app.core.config.settings import get_settings
+
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def mock_twilio():
+    provider = MockTwilioProvider()
+    reset_telephony_provider()
+    set_telephony_provider(provider)
+    yield provider
+    reset_telephony_provider()
+
+
+@pytest.fixture
+def authed_client(mock_twilio):
+    with TestClient(app) as client:
+        email = f"p9-{uuid.uuid4().hex[:8]}@example.com"
+        reg = client.post(
+            f"{API}/auth/register",
+            json={
+                "email": email,
+                "password": "securepass123",
+                "full_name": "P9 User",
+                "organization_name": "P9 Org",
+            },
+        )
+        token = reg.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        me = client.get(f"{API}/users/me", headers=headers).json()
+        tenant_id = me["tenant_id"]
+        agent = client.post(
+            f"{API}/agents/",
+            headers=headers,
+            json={"name": "P9 Agent", "system_prompt": "Hello"},
+        ).json()
+        phone = f"+1555{uuid.uuid4().int % 10000000:07d}"
+        client.post(
+            f"{API}/agents/{agent['id']}/deploy",
+            headers=headers,
+            json={"phone_number": phone},
+        )
+        yield client, headers, agent, tenant_id
+
+
+def test_internal_transcript_append(authed_client):
+    client, headers, agent, tenant_id = authed_client
+    call = client.post(
+        f"{API}/calls/outbound",
+        headers=headers,
+        json={"agent_id": agent["id"], "phone_number": "+15559876543"},
+    ).json()
+
+    resp = client.post(
+        f"{API}/internal/calls/{call['id']}/transcript",
+        headers=INTERNAL_HEADERS,
+        json={
+            "tenant_id": tenant_id,
+            "speaker": "caller",
+            "role": "user",
+            "text": "Hello there",
+            "is_final": True,
+        },
+    )
+    assert resp.status_code == 204
+
+    transcript = client.get(f"{API}/calls/{call['id']}/transcript", headers=headers).json()
+    assert "Hello there" in transcript["transcript"]
+    assert transcript["segments"]
+    assert transcript["segments"][0]["speaker"] == "caller"
+
+
+def test_internal_transcript_wrong_tenant_rejected(authed_client):
+    client, headers, agent, tenant_id = authed_client
+    call = client.post(
+        f"{API}/calls/outbound",
+        headers=headers,
+        json={"agent_id": agent["id"], "phone_number": "+15559876543"},
+    ).json()
+
+    resp = client.post(
+        f"{API}/internal/calls/{call['id']}/transcript",
+        headers=INTERNAL_HEADERS,
+        json={
+            "tenant_id": str(uuid.uuid4()),
+            "speaker": "caller",
+            "role": "user",
+            "text": "Nope",
+            "is_final": True,
+        },
+    )
+    assert resp.status_code == 404
+
+
+def test_terminal_status_not_regressed_via_webhook(authed_client, mock_twilio):
+    client, headers, agent, _ = authed_client
+    create = client.post(
+        f"{API}/calls/outbound",
+        headers=headers,
+        json={"agent_id": agent["id"], "phone_number": "+15559876543"},
+    ).json()
+
+    sig = {"X-Twilio-Signature": "valid-signature"}
+    client.post(
+        f"{API}/telephony/twilio/status",
+        data={
+            "CallSid": create["provider_call_id"],
+            "CallStatus": "completed",
+            "CallDuration": "30",
+            "SequenceNumber": "1",
+        },
+        headers=sig,
+    )
+    client.post(
+        f"{API}/telephony/twilio/status",
+        data={
+            "CallSid": create["provider_call_id"],
+            "CallStatus": "ringing",
+            "SequenceNumber": "2",
+        },
+        headers=sig,
+    )
+
+    detail = client.get(f"{API}/calls/{create['id']}", headers=headers).json()
+    assert detail["status"] == "completed"
+
+
+def test_outbound_failure_persists_call(authed_client):
+    client, headers, agent, _ = authed_client
+    failing = MockTwilioProvider()
+
+    async def fail_initiate(context):  # noqa: ARG001
+        raise RuntimeError("Twilio API unavailable")
+
+    failing.initiate_outbound_call = fail_initiate  # type: ignore[method-assign]
+    reset_telephony_provider()
+    set_telephony_provider(failing)
+
+    resp = client.post(
+        f"{API}/calls/outbound",
+        headers=headers,
+        json={"agent_id": agent["id"], "phone_number": "+15559876543"},
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["status"] == "failed"
+    assert body["failure_reason"]
+
+    listed = client.get(f"{API}/calls/", headers=headers).json()
+    assert any(c["id"] == body["id"] for c in listed["items"])
+    reset_telephony_provider()
+    set_telephony_provider(MockTwilioProvider())

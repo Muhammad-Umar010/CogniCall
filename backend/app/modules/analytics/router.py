@@ -1,29 +1,52 @@
 """Analytics module — call metrics and reporting."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
+
+from app.api.deps import CurrentUser, DbSession
+from app.modules.analytics.schemas import (
+    AgentAnalyticsResponse,
+    AnalyticsOverviewResponse,
+    CallAnalyticsResponse,
+    IntelligenceAnalyticsResponse,
+)
+from app.modules.analytics.service import AnalyticsService
 
 router = APIRouter()
 
 
-@router.get("/overview")
-async def analytics_overview() -> dict[str, str]:
-    """Get high-level analytics overview."""
-    return {"message": "Analytics overview — not yet implemented"}
+@router.get("/overview", response_model=AnalyticsOverviewResponse)
+async def analytics_overview(user: CurrentUser, db: DbSession) -> AnalyticsOverviewResponse:
+    return await AnalyticsService(db, user.tenant_id).get_overview()
 
 
-@router.get("/calls")
-async def call_analytics() -> dict[str, str]:
-    """Get call volume and duration metrics."""
-    return {"message": "Call analytics — not yet implemented"}
+@router.get("/calls", response_model=CallAnalyticsResponse)
+async def call_analytics(
+    user: CurrentUser, db: DbSession, period: str = Query("7d")
+) -> CallAnalyticsResponse:
+    return await AnalyticsService(db, user.tenant_id).get_call_analytics(period)
 
 
-@router.get("/agents")
-async def agent_analytics() -> dict[str, str]:
-    """Get AI agent performance metrics."""
-    return {"message": "Agent analytics — not yet implemented"}
+@router.get("/agents", response_model=list[AgentAnalyticsResponse])
+async def agent_analytics(user: CurrentUser, db: DbSession) -> list[AgentAnalyticsResponse]:
+    return await AnalyticsService(db, user.tenant_id).get_agent_analytics()
+
+
+@router.get("/intelligence", response_model=IntelligenceAnalyticsResponse)
+async def intelligence_analytics(
+    user: CurrentUser, db: DbSession, period: str = Query("30d")
+) -> IntelligenceAnalyticsResponse:
+    return await AnalyticsService(db, user.tenant_id).get_intelligence_analytics(period)
 
 
 @router.get("/export")
-async def export_analytics() -> dict[str, str]:
-    """Export analytics data as CSV/JSON."""
-    return {"message": "Export analytics — not yet implemented"}
+async def export_analytics(
+    user: CurrentUser,
+    db: DbSession,
+    format: str = Query("csv"),
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+) -> dict:
+    from app.modules.analytics.schemas import AnalyticsExportRequest
+
+    request = AnalyticsExportRequest(format=format, start_date=start_date, end_date=end_date)
+    return await AnalyticsService(db, user.tenant_id).export_analytics(request)
