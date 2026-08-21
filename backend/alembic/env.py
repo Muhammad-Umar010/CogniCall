@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config.settings import settings
 from app.core.database.session import Base
-from app.models import Agent, AuditLog, Call, Document, DocumentChunk, HandoffQueueItem, Integration, Subscription, Tenant, User  # noqa: F401
+from app.models import Agent, AuditLog, Call, CrmContactLink, CrmIntegration, CrmSyncJob, Document, DocumentChunk, HandoffQueueItem, Integration, Subscription, SubscriptionEvent, Tenant, User  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL))

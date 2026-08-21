@@ -12,6 +12,7 @@ import {
   LoadingState,
 } from "@/components/shared/status-states";
 import { CallIntelligencePanel } from "@/components/features/calls/call-intelligence-panel";
+import { CallCrmPanel } from "@/components/features/crm/call-crm-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,19 +24,22 @@ import {
   getCallIntelligence,
   reprocessCallIntelligence,
 } from "@/lib/api/services/intelligence";
+import { getCallCrm, syncCallCrm } from "@/lib/api/services/crm";
 import { BackendNotImplementedError } from "@/lib/api/errors";
 import { ROUTES } from "@/lib/constants";
 import { useAuthStore } from "@/store/auth-store";
-import type { Call, CallIntelligence } from "@/types";
+import type { Call, CallCrm, CallIntelligence } from "@/types";
 
 interface CallDetailData {
   call: Call;
   transcript: Awaited<ReturnType<typeof getCallTranscript>> | null;
   recording: Awaited<ReturnType<typeof getCallRecording>> | null;
   intelligence: CallIntelligence | null;
+  crm: CallCrm | null;
   transcriptPending: boolean;
   recordingPending: boolean;
   intelligencePending: boolean;
+  crmPending: boolean;
 }
 
 interface TranscriptLine {
@@ -55,7 +59,9 @@ export default function CallDetailPage() {
   const [transcriptLines, setTranscriptLines] = useState<TranscriptLine[]>([]);
   const [recordingStatus, setRecordingStatus] = useState<string | null>(null);
   const [intelligence, setIntelligence] = useState<CallIntelligence | null>(null);
+  const [crm, setCrm] = useState<CallCrm | null>(null);
   const [reprocessing, setReprocessing] = useState(false);
+  const [syncingCrm, setSyncingCrm] = useState(false);
 
   const fetchCallDetail = useCallback(
     async (token: string): Promise<CallDetailData> => {
@@ -63,9 +69,11 @@ export default function CallDetailPage() {
       let transcript: CallDetailData["transcript"] = null;
       let recording: CallDetailData["recording"] = null;
       let intel: CallIntelligence | null = null;
+      let crmData: CallCrm | null = null;
       let transcriptPending = false;
       let recordingPending = false;
       let intelligencePending = false;
+      let crmPending = false;
 
       try {
         transcript = await getCallTranscript(token, id);
@@ -85,14 +93,22 @@ export default function CallDetailPage() {
         if (err instanceof BackendNotImplementedError) intelligencePending = true;
       }
 
+      try {
+        crmData = await getCallCrm(token, id);
+      } catch (err) {
+        if (err instanceof BackendNotImplementedError) crmPending = true;
+      }
+
       return {
         call,
         transcript,
         recording,
         intelligence: intel,
+        crm: crmData,
         transcriptPending,
         recordingPending,
         intelligencePending,
+        crmPending,
       };
     },
     [id]
@@ -106,6 +122,12 @@ export default function CallDetailPage() {
       setIntelligence(data.intelligence);
     }
   }, [data?.intelligence]);
+
+  useEffect(() => {
+    if (data?.crm) {
+      setCrm(data.crm);
+    }
+  }, [data?.crm]);
 
   useEffect(() => {
     if (!data?.transcript?.segments?.length) return;
@@ -146,6 +168,14 @@ export default function CallDetailPage() {
         setRecordingStatus("completed");
         void refresh();
       }
+      if (event.type.startsWith("crm.")) {
+        if (accessToken) {
+          void getCallCrm(accessToken, id)
+            .then(setCrm)
+            .catch(() => undefined);
+        }
+        return;
+      }
       if (
         event.type.startsWith("call.intelligence.") ||
         (event.type.startsWith("call.") && event.type.includes("completed"))
@@ -153,7 +183,7 @@ export default function CallDetailPage() {
         void refresh();
       }
     },
-    [refresh]
+    [refresh, accessToken, id]
   );
 
   const { isConnected } = useCallEvents({
@@ -184,6 +214,18 @@ export default function CallDetailPage() {
     }
   };
 
+  const handleCrmSync = async () => {
+    if (!accessToken) return;
+    setSyncingCrm(true);
+    try {
+      await syncCallCrm(accessToken, id, { force: true });
+      const next = await getCallCrm(accessToken, id);
+      setCrm(next);
+    } finally {
+      setSyncingCrm(false);
+    }
+  };
+
   const handleDownloadRecording = async () => {
     if (!accessToken) return;
     try {
@@ -195,7 +237,6 @@ export default function CallDetailPage() {
       anchor.click();
       URL.revokeObjectURL(url);
     } catch {
-      // fallback to proxy URL if available
       if (data?.recording?.proxyUrl) {
         window.open(data.recording.proxyUrl, "_blank");
       }
@@ -282,6 +323,22 @@ export default function CallDetailPage() {
                 loading={false}
                 onReprocess={handleReprocess}
                 reprocessing={reprocessing}
+              />
+            )}
+          </div>
+
+          <div className="mb-8">
+            {data.crmPending ? (
+              <BackendPendingBanner
+                feature="CRM synchronization"
+                message="The CRM endpoint is not yet available on the backend."
+              />
+            ) : (
+              <CallCrmPanel
+                crm={crm}
+                loading={false}
+                syncing={syncingCrm}
+                onSync={() => void handleCrmSync()}
               />
             )}
           </div>

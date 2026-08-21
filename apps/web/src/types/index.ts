@@ -10,7 +10,7 @@ export interface Tenant {
   id: string;
   name: string;
   slug: string;
-  plan: "free" | "starter" | "professional" | "enterprise";
+  plan: string;
 }
 
 export interface Agent {
@@ -58,10 +58,40 @@ export interface Call {
 export interface SubscriptionPlan {
   id: string;
   name: string;
-  price: number;
+  priceCents: number;
+  displayPrice: string;
   currency: string;
-  interval: "month" | "year";
+  interval: string;
+  intervalCount: number;
+  intervalLabel: string;
   features: string[];
+  isTrial: boolean;
+  usageUnlimited: boolean;
+}
+
+export interface Subscription {
+  id?: string;
+  subscriptionId: string;
+  planId: string;
+  planName: string;
+  status: string;
+  provider: string;
+  amountCents: number;
+  displayPrice: string;
+  currency: string;
+  billingInterval?: string;
+  intervalCount?: number;
+  intervalLabel?: string;
+  usageUnlimited: boolean;
+  trialStart?: string;
+  trialEnd?: string;
+  currentPeriodStart?: string;
+  currentPeriodEnd?: string;
+  cancelAtPeriodEnd: boolean;
+  cancelledAt?: string;
+  gracePeriodEnd?: string;
+  paymentProviderConfigured: boolean;
+  configurationRequired: boolean;
 }
 
 export interface ApiError {
@@ -161,4 +191,42 @@ export interface IntelligenceAnalytics {
   topIntents: { intent: string; count: number }[];
   topTopics: { topic: string; count: number }[];
   completedIntelligenceCount: number;
+}
+
+export interface CrmIntegration {
+  id?: string;
+  provider: string;
+  name: string;
+  status: string;
+  isConnected: boolean;
+  configurationRequired: boolean;
+  providerAccountId?: string;
+  connectedAt?: string;
+  createContactIfMissing: boolean;
+}
+
+export interface CrmContact {
+  phoneNumber?: string;
+  externalContactId?: string;
+  externalContactType?: string;
+  displayName?: string;
+  source?: string;
+}
+
+export interface CrmSyncJob {
+  id?: string;
+  provider: string;
+  status: string;
+  attempts: number;
+  errorMessage?: string;
+  providerObjectId?: string;
+  startedAt?: string;
+  completedAt?: string;
+  contact?: CrmContact;
+}
+
+export interface CallCrm {
+  callId: string;
+  connectedProviders: string[];
+  jobs: CrmSyncJob[];
 }

@@ -1,6 +1,8 @@
 import type {
   Agent,
   Call,
+  CallCrm,
+  CrmIntegration,
   PaginatedResponse,
   SubscriptionPlan,
   Tenant,
@@ -66,13 +68,19 @@ export function toCall(raw: Record<string, unknown>): Call {
 }
 
 export function toSubscriptionPlan(raw: Record<string, unknown>): SubscriptionPlan {
+  const priceCents = Number(raw.price_cents ?? 0);
   return {
     id: String(raw.id),
     name: String(raw.name),
-    price: Number(raw.price),
-    currency: String(raw.currency),
-    interval: (raw.interval as SubscriptionPlan["interval"]) ?? "month",
+    priceCents,
+    displayPrice: String(raw.display_price ?? ""),
+    currency: String(raw.currency ?? "USD"),
+    interval: String(raw.interval ?? "month"),
+    intervalCount: Number(raw.interval_count ?? 1),
+    intervalLabel: String(raw.interval_label ?? ""),
     features: Array.isArray(raw.features) ? raw.features.map(String) : [],
+    isTrial: Boolean(raw.is_trial),
+    usageUnlimited: raw.usage_unlimited !== false,
   };
 }
 
@@ -100,4 +108,93 @@ export function toSnakePayload(payload: object): Record<string, unknown> {
     result[snakeKey] = value;
   }
   return result;
+}
+
+export function toCrmIntegration(raw: Record<string, unknown>): CrmIntegration {
+  return {
+    id: raw.id ? String(raw.id) : undefined,
+    provider: String(raw.provider ?? ""),
+    name: String(raw.name ?? raw.provider ?? ""),
+    status: String(raw.status ?? "disconnected"),
+    isConnected: Boolean(raw.is_connected ?? raw.isConnected),
+    configurationRequired: Boolean(raw.configuration_required ?? raw.configurationRequired),
+    providerAccountId: raw.provider_account_id
+      ? String(raw.provider_account_id)
+      : raw.providerAccountId
+        ? String(raw.providerAccountId)
+        : undefined,
+    connectedAt: raw.connected_at
+      ? String(raw.connected_at)
+      : raw.connectedAt
+        ? String(raw.connectedAt)
+        : undefined,
+    createContactIfMissing: raw.create_contact_if_missing !== false,
+  };
+}
+
+export function toCallCrm(raw: Record<string, unknown>): CallCrm {
+  const jobs = Array.isArray(raw.jobs) ? raw.jobs : [];
+  return {
+    callId: String(raw.call_id ?? raw.callId ?? ""),
+    connectedProviders: Array.isArray(raw.connected_providers)
+      ? raw.connected_providers.map(String)
+      : Array.isArray(raw.connectedProviders)
+        ? raw.connectedProviders.map(String)
+        : [],
+    jobs: jobs.map((item) => {
+      const job = item as Record<string, unknown>;
+      const contact = (job.contact as Record<string, unknown> | null) ?? null;
+      return {
+        id: job.id ? String(job.id) : undefined,
+        provider: String(job.provider ?? ""),
+        status: String(job.status ?? "pending"),
+        attempts: Number(job.attempts ?? 0),
+        errorMessage: job.error_message
+          ? String(job.error_message)
+          : job.errorMessage
+            ? String(job.errorMessage)
+            : undefined,
+        providerObjectId: job.provider_object_id
+          ? String(job.provider_object_id)
+          : job.providerObjectId
+            ? String(job.providerObjectId)
+            : undefined,
+        startedAt: job.started_at
+          ? String(job.started_at)
+          : job.startedAt
+            ? String(job.startedAt)
+            : undefined,
+        completedAt: job.completed_at
+          ? String(job.completed_at)
+          : job.completedAt
+            ? String(job.completedAt)
+            : undefined,
+        contact: contact
+          ? {
+              phoneNumber: contact.phone_number
+                ? String(contact.phone_number)
+                : contact.phoneNumber
+                  ? String(contact.phoneNumber)
+                  : undefined,
+              externalContactId: contact.external_contact_id
+                ? String(contact.external_contact_id)
+                : contact.externalContactId
+                  ? String(contact.externalContactId)
+                  : undefined,
+              externalContactType: contact.external_contact_type
+                ? String(contact.external_contact_type)
+                : contact.externalContactType
+                  ? String(contact.externalContactType)
+                  : undefined,
+              displayName: contact.display_name
+                ? String(contact.display_name)
+                : contact.displayName
+                  ? String(contact.displayName)
+                  : undefined,
+              source: contact.source ? String(contact.source) : undefined,
+            }
+          : undefined,
+      };
+    }),
+  };
 }

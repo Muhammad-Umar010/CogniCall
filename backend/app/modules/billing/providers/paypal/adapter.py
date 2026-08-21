@@ -38,6 +38,9 @@ class PayPalProvider(PaymentProviderProtocol):
     async def cancel_subscription(self, subscription_id: str) -> SubscriptionInfo:
         raise NotImplementedError("PayPal cancel_subscription — not yet implemented")
 
+    async def resume_subscription(self, subscription_id: str) -> SubscriptionInfo:
+        raise NotImplementedError("PayPal resume_subscription — not yet implemented")
+
     async def verify_webhook(self, payload: bytes, signature: str) -> WebhookEvent:
         raise NotImplementedError("PayPal webhook — not yet implemented")
 

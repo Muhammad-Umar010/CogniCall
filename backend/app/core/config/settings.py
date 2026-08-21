@@ -54,7 +54,19 @@ class Settings(BaseSettings):
     SUPABASE_STORAGE_BUCKET: str = "cognicall-assets"
 
     # Payment
-    PAYMENT_PROVIDER: Literal["paddle", "lemon_squeezy", "paypal", "stripe"] = "paddle"
+    PAYMENT_PROVIDER: Literal["paddle", "lemon_squeezy", "paypal", "stripe"] = "stripe"
+    STRIPE_API_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    STRIPE_PUBLISHABLE_KEY: str = ""
+    PADDLE_API_KEY: str = ""
+    PADDLE_WEBHOOK_SECRET: str = ""
+    PADDLE_VENDOR_ID: str = ""
+    LEMON_SQUEEZY_API_KEY: str = ""
+    LEMON_SQUEEZY_STORE_ID: str = ""
+    LEMON_SQUEEZY_WEBHOOK_SECRET: str = ""
+    PAYPAL_CLIENT_ID: str = ""
+    PAYPAL_CLIENT_SECRET: str = ""
+    PAYPAL_WEBHOOK_ID: str = ""
 
     # CORS — comma-separated origins in .env (e.g. http://localhost:3000,http://localhost:8000)
     CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
@@ -66,7 +78,7 @@ class Settings(BaseSettings):
     LOG_FORMAT: Literal["json", "console"] = "json"
 
     # Multi-tenancy
-    DEFAULT_TENANT_PLAN: str = "free"
+    DEFAULT_TENANT_PLAN: str = "free_trial"
     MAX_AGENTS_PER_TENANT: int = 10
 
     # Document uploads
@@ -98,6 +110,16 @@ class Settings(BaseSettings):
     AI_SERVICES_WS_URL: str = "ws://localhost:8001"
     TELEPHONY_RECORDING_ENABLED: bool = False
     TELEPHONY_MEDIA_TOKEN_TTL_SECONDS: int = 3600
+
+    # CRM
+    CRM_ENCRYPTION_KEY: str = ""
+    HUBSPOT_CLIENT_ID: str = ""
+    HUBSPOT_CLIENT_SECRET: str = ""
+    HUBSPOT_REDIRECT_URI: str = ""
+    SALESFORCE_CLIENT_ID: str = ""
+    SALESFORCE_CLIENT_SECRET: str = ""
+    SALESFORCE_REDIRECT_URI: str = ""
+    SALESFORCE_LOGIN_URL: str = "https://login.salesforce.com"
 
     @field_validator("ALLOWED_DOCUMENT_TYPES", mode="before")
     @classmethod

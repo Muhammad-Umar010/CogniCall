@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
+from app.modules.crm.router import router as crm_router
 from app.modules.integrations.router import router as integrations_router
 from app.modules.websocket.router import router as websocket_router
 from app.modules.analytics.router import router as analytics_router
@@ -26,6 +27,7 @@ api_v1_router.include_router(agents_router, prefix="/agents", tags=["Agents"])
 api_v1_router.include_router(calls_router, prefix="/calls", tags=["Calls"])
 api_v1_router.include_router(analytics_router, prefix="/analytics", tags=["Analytics"])
 api_v1_router.include_router(billing_router, prefix="/billing", tags=["Billing"])
+api_v1_router.include_router(crm_router, prefix="/crm", tags=["CRM"])
 api_v1_router.include_router(integrations_router, prefix="/integrations", tags=["Integrations"])
 api_v1_router.include_router(documents_router, prefix="/documents", tags=["Documents"])
 api_v1_router.include_router(internal_router, prefix="/internal", tags=["Internal"])

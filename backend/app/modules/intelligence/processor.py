@@ -50,6 +50,12 @@ async def _process_call_intelligence(call_id: UUID, tenant_id: UUID, *, force: b
             processor = IntelligenceProcessor(db)
             await processor.process(call_id, tenant_id, force=force)
             await db.commit()
+            from app.modules.crm.sync import schedule_crm_sync
+
+            try:
+                schedule_crm_sync(call_id, tenant_id)
+            except Exception:
+                logger.exception("Failed to schedule CRM sync call_id=%s", call_id)
         except Exception:
             await db.rollback()
             logger.exception("Intelligence processing failed call_id=%s", call_id)

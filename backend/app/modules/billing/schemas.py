@@ -1,15 +1,23 @@
 """Billing Pydantic schemas."""
 
-from pydantic import BaseModel, EmailStr
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
 
 
 class SubscriptionPlanResponse(BaseModel):
     id: str
     name: str
-    price: float
+    price_cents: int
+    display_price: str
     currency: str
     interval: str
+    interval_count: int
+    interval_label: str
     features: list[str]
+    is_trial: bool = False
+    usage_unlimited: bool = True
 
 
 class CheckoutRequest(BaseModel):
@@ -19,18 +27,48 @@ class CheckoutRequest(BaseModel):
 
 
 class CheckoutResponse(BaseModel):
-    session_id: str
-    checkout_url: str
+    status: str
     provider: str
+    session_id: str | None = None
+    checkout_url: str | None = None
+    message: str | None = None
 
 
 class SubscriptionResponse(BaseModel):
-    subscription_id: str
+    id: UUID | None = None
+    subscription_id: str = ""
     plan_id: str
+    plan_name: str
     status: str
     provider: str
-    current_period_end: str | None
+    amount_cents: int = 0
+    display_price: str = "0.00"
+    currency: str = "USD"
+    billing_interval: str | None = None
+    interval_count: int | None = None
+    interval_label: str | None = None
+    usage_unlimited: bool = True
+    usage_limits: dict | None = None
+    trial_start: datetime | None = None
+    trial_end: datetime | None = None
+    current_period_start: datetime | None = None
+    current_period_end: datetime | None = None
+    cancel_at_period_end: bool = False
+    cancelled_at: datetime | None = None
+    grace_period_end: datetime | None = None
+    payment_provider_configured: bool = False
+    configuration_required: bool = False
 
 
 class CustomerPortalResponse(BaseModel):
-    portal_url: str
+    status: str
+    portal_url: str | None = None
+    provider: str
+    message: str | None = None
+
+
+class WebhookAckResponse(BaseModel):
+    status: str
+    provider: str
+    message: str | None = None
+    duplicate: bool = False

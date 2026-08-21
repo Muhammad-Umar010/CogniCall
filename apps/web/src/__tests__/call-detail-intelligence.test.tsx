@@ -25,6 +25,11 @@ jest.mock("@/lib/api/services/intelligence", () => ({
   downloadCallRecording: jest.fn(),
 }));
 
+jest.mock("@/lib/api/services/crm", () => ({
+  getCallCrm: jest.fn(),
+  syncCallCrm: jest.fn(),
+}));
+
 jest.mock("@/store/auth-store", () => ({
   useAuthStore: (selector: (state: { accessToken: string; tenant: { id: string } }) => unknown) =>
     selector({ accessToken: "token-abc", tenant: { id: "tenant-1" } }),
@@ -36,6 +41,7 @@ import {
   getCallIntelligence,
   reprocessCallIntelligence,
 } from "@/lib/api/services/intelligence";
+import { getCallCrm, syncCallCrm } from "@/lib/api/services/crm";
 
 const intelligenceCompleted: CallIntelligence = {
   callId: "call-test-id",
@@ -68,6 +74,25 @@ describe("CallDetailPage intelligence integration", () => {
       message: "Recording available",
     });
     (getCallIntelligence as jest.Mock).mockResolvedValue(intelligenceCompleted);
+    (getCallCrm as jest.Mock).mockResolvedValue({
+      callId: "call-test-id",
+      connectedProviders: ["hubspot"],
+      jobs: [
+        {
+          id: "job-1",
+          provider: "hubspot",
+          status: "completed",
+          attempts: 1,
+          contact: {
+            displayName: "Ada Lovelace",
+            externalContactId: "hs-99",
+            externalContactType: "contact",
+            phoneNumber: "+15551234567",
+          },
+        },
+      ],
+    });
+    (syncCallCrm as jest.Mock).mockResolvedValue(undefined);
     (reprocessCallIntelligence as jest.Mock).mockResolvedValue(undefined);
     (downloadCallRecording as jest.Mock).mockResolvedValue(new Blob(["audio"], { type: "audio/wav" }));
   });
@@ -77,6 +102,7 @@ describe("CallDetailPage intelligence integration", () => {
     expect(await screen.findByText("Call Intelligence")).toBeInTheDocument();
     expect(await screen.findByText("Success.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download recording" })).toBeInTheDocument();
+    expect(screen.getByText("Ada Lovelace (contact) · +15551234567")).toBeInTheDocument();
   });
 
   it("refreshes intelligence after websocket event", async () => {
@@ -88,8 +114,28 @@ describe("CallDetailPage intelligence integration", () => {
     emit?.({ type: "call.intelligence.completed", payload: { processing_status: "completed" } });
 
     await waitFor(() => {
-      expect(getCallIntelligence.mock.calls.length).toBeGreaterThan(1);
+      expect((getCallIntelligence as jest.Mock).mock.calls.length).toBeGreaterThan(1);
     });
+  });
+
+  it("refreshes CRM after websocket event", async () => {
+    render(<CallDetailPage />);
+    await screen.findByText("Ada Lovelace (contact) · +15551234567");
+    expect(getCallCrm).toHaveBeenCalledTimes(1);
+
+    const emit = (globalThis as { __emitCallEvent?: (event: { type: string; payload?: Record<string, unknown> }) => void }).__emitCallEvent;
+    emit?.({ type: "crm.sync.completed", payload: { provider: "hubspot" } });
+
+    await waitFor(() => {
+      expect((getCallCrm as jest.Mock).mock.calls.length).toBeGreaterThan(1);
+    });
+  });
+
+  it("triggers CRM Sync Now", async () => {
+    render(<CallDetailPage />);
+    await screen.findByText("Ada Lovelace (contact) · +15551234567");
+    await fireEvent.click(screen.getByRole("button", { name: "Sync Now" }));
+    expect(syncCallCrm).toHaveBeenCalledWith("token-abc", "call-test-id", { force: true });
   });
 
   it("triggers reprocess action", async () => {

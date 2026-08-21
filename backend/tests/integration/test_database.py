@@ -4,7 +4,6 @@ import asyncio
 
 from sqlalchemy import text
 
-from app.core.config.settings import settings
 from app.core.database.session import engine
 from app.core.redis.client import get_redis
 
@@ -20,6 +19,10 @@ EXPECTED_TABLES = {
     "audit_logs",
     "handoff_queue",
     "alembic_version",
+    "subscription_events",
+    "crm_integrations",
+    "crm_contact_links",
+    "crm_sync_jobs",
 }
 
 EXPECTED_INDEXES = {
@@ -29,10 +32,17 @@ EXPECTED_INDEXES = {
     "ix_calls_tenant_created_at",
     "ix_documents_tenant_id",
     "ix_integrations_tenant_id",
+    "ix_subscription_events_tenant_id",
+    "ix_crm_integrations_tenant_id",
+    "ix_crm_contact_links_tenant_phone",
+    "ix_crm_sync_jobs_tenant_call",
 }
 
 EXPECTED_CONSTRAINTS = {
     "uq_integrations_tenant_provider",
+    "uq_subscription_events_provider_event_id",
+    "uq_crm_integrations_tenant_provider",
+    "uq_crm_sync_jobs_tenant_call_integration",
 }
 
 
@@ -65,7 +75,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "008_call_intelligence_phase10"
+    assert version == "010_crm_integrations_phase11"
 
 
 def test_database_schema_and_migrations():

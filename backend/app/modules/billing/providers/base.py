@@ -6,24 +6,28 @@ The billing service resolves the active provider from configuration
 and delegates subscription/checkout/webhook operations accordingly.
 
 Supported providers:
-  - Paddle (primary)
-  - Lemon Squeezy (primary alternative)
+  - Stripe (implemented; configuration-required when credentials are missing)
+  - Paddle
+  - Lemon Squeezy
   - PayPal
-  - Stripe (future)
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from enum import Enum
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 
-class SubscriptionStatus(str, Enum):
+class SubscriptionStatus(StrEnum):
     ACTIVE = "active"
     CANCELLED = "cancelled"
     PAST_DUE = "past_due"
     TRIALING = "trialing"
     PAUSED = "paused"
+    EXPIRED = "expired"
+    PAYMENT_FAILED = "payment_failed"
+    CONFIGURATION_REQUIRED = "configuration_required"
 
 
 @dataclass
@@ -43,7 +47,9 @@ class SubscriptionInfo:
     customer_id: str
     plan_id: str
     status: SubscriptionStatus
+    current_period_start: str | None = None
     current_period_end: str | None = None
+    cancel_at_period_end: bool = False
     metadata: dict[str, Any] | None = None
 
 
@@ -54,16 +60,25 @@ class WebhookEvent:
     event_type: str
     provider: str
     payload: dict[str, Any]
+    event_id: str | None = None
     subscription_id: str | None = None
     customer_id: str | None = None
+    status: str | None = None
+    plan_id: str | None = None
+    tenant_id: str | None = None
+    current_period_start: datetime | None = None
+    current_period_end: datetime | None = None
+    cancel_at_period_end: bool = False
+    payment_verified: bool = False
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class PaymentProviderProtocol(ABC):
     """
     Abstract interface for payment gateway adapters.
 
-    Each provider (Paddle, Lemon Squeezy, PayPal, Stripe) implements
-    this protocol to ensure the billing module remains provider-agnostic.
+    Each provider implements this protocol so the billing module remains
+    provider-agnostic.
     """
 
     @property
@@ -92,6 +107,11 @@ class PaymentProviderProtocol(ABC):
     @abstractmethod
     async def cancel_subscription(self, subscription_id: str) -> SubscriptionInfo:
         """Cancel an active subscription."""
+        ...
+
+    @abstractmethod
+    async def resume_subscription(self, subscription_id: str) -> SubscriptionInfo:
+        """Resume a subscription scheduled for cancellation."""
         ...
 
     @abstractmethod

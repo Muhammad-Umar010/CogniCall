@@ -14,7 +14,13 @@ from app.core.security.refresh_tokens import (
     validate_refresh_token,
 )
 from app.models import Tenant, User
-from app.modules.auth.schemas import TokenRefreshRequest, TokenResponse, UserLoginRequest, UserRegisterRequest
+from app.modules.auth.schemas import (
+    TokenRefreshRequest,
+    TokenResponse,
+    UserLoginRequest,
+    UserRegisterRequest,
+)
+from app.modules.billing.service import BillingService
 from app.repositories.tenant import TenantRepository
 from app.repositories.user import UserRepository
 from app.utils.helpers import slugify
@@ -57,6 +63,8 @@ class AuthService:
             role="owner",
         )
         await user_repo.create(user)
+        billing = BillingService(self._db, tenant.id, user.email)
+        await billing.ensure_trial()
         return await self._issue_tokens(user)
 
     async def login(self, data: UserLoginRequest) -> TokenResponse:

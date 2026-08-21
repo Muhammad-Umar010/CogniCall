@@ -145,3 +145,43 @@ async def reprocess_call_intelligence(
     call = await CallService(db, user.tenant_id).get_call(call_id)
     background_tasks.add_task(_process_call_intelligence, call.id, user.tenant_id, True)
     return {"message": "Intelligence reprocessing scheduled", "call_id": str(call_id)}
+
+
+@router.get("/{call_id}/crm")
+async def get_call_crm(call_id: UUID, user: CurrentUser, db: DbSession) -> dict:
+    from app.modules.crm.service import CrmService
+
+    return (await CrmService(db, user.tenant_id, user.id).get_call_crm(call_id)).model_dump(
+        mode="json"
+    )
+
+
+@router.get("/{call_id}/crm/sync-status")
+async def get_call_crm_sync_status(call_id: UUID, user: CurrentUser, db: DbSession) -> dict:
+    from app.modules.crm.service import CrmService
+
+    return (await CrmService(db, user.tenant_id, user.id).get_call_crm(call_id)).model_dump(
+        mode="json"
+    )
+
+
+@router.post("/{call_id}/crm/sync", status_code=status.HTTP_202_ACCEPTED)
+async def sync_call_crm(
+    call_id: UUID,
+    user: CurrentUser,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+    force: bool = Query(False),
+    provider: str | None = Query(None),
+) -> dict:
+    from app.modules.crm.sync import _run_crm_sync
+
+    await CallService(db, user.tenant_id).get_call(call_id)
+    background_tasks.add_task(
+        _run_crm_sync, call_id, user.tenant_id, force=force, provider=provider
+    )
+    return {
+        "message": "CRM synchronization scheduled",
+        "call_id": str(call_id),
+        "force": force,
+    }

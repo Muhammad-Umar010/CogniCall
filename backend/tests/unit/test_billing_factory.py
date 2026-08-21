@@ -15,6 +15,11 @@ def test_get_lemon_squeezy_provider():
     assert provider.provider_name == "lemon_squeezy"
 
 
+def test_get_stripe_provider():
+    provider = get_payment_provider("stripe")
+    assert provider.provider_name == "stripe"
+
+
 def test_unknown_provider_raises():
     with pytest.raises(Exception):
         get_payment_provider("unknown_provider")

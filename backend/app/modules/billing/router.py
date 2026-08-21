@@ -9,8 +9,10 @@ from app.modules.billing.schemas import (
     CustomerPortalResponse,
     SubscriptionPlanResponse,
     SubscriptionResponse,
+    WebhookAckResponse,
 )
 from app.modules.billing.service import BillingService
+from app.modules.billing.webhook import WebhookService
 
 router = APIRouter()
 
@@ -32,9 +34,23 @@ async def get_subscription(user: CurrentUser, db: DbSession) -> SubscriptionResp
     return await BillingService(db, user.tenant_id, user.email).get_subscription()
 
 
+@router.post(
+    "/subscription/trial",
+    response_model=SubscriptionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def start_trial(user: CurrentUser, db: DbSession) -> SubscriptionResponse:
+    return await BillingService(db, user.tenant_id, user.email).start_trial()
+
+
 @router.post("/subscription/cancel", response_model=SubscriptionResponse)
 async def cancel_subscription(user: CurrentUser, db: DbSession) -> SubscriptionResponse:
     return await BillingService(db, user.tenant_id, user.email).cancel_subscription()
+
+
+@router.post("/subscription/resume", response_model=SubscriptionResponse)
+async def resume_subscription(user: CurrentUser, db: DbSession) -> SubscriptionResponse:
+    return await BillingService(db, user.tenant_id, user.email).resume_subscription()
 
 
 @router.get("/portal", response_model=CustomerPortalResponse)
@@ -42,11 +58,13 @@ async def customer_portal(user: CurrentUser, db: DbSession) -> CustomerPortalRes
     return await BillingService(db, user.tenant_id, user.email).customer_portal()
 
 
-@router.post("/webhooks/{provider}")
-async def payment_webhook(provider: str, request: Request) -> dict:
-    """Payment webhooks require configured provider credentials and signature verification."""
-    return {
-        "message": f"Webhook handler for {provider} requires payment provider configuration",
-        "provider": provider,
-        "status": "not_configured",
-    }
+@router.post("/webhooks/{provider}", response_model=WebhookAckResponse)
+async def payment_webhook(provider: str, request: Request, db: DbSession) -> WebhookAckResponse:
+    payload = await request.body()
+    signature = (
+        request.headers.get("stripe-signature")
+        or request.headers.get("Paddle-Signature")
+        or request.headers.get("X-Signature")
+        or ""
+    )
+    return await WebhookService(db).handle(provider, payload, signature)

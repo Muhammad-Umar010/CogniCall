@@ -41,6 +41,9 @@ class PaddleProvider(PaymentProviderProtocol):
         # TODO: Implement Paddle subscription cancellation
         raise NotImplementedError("Paddle cancel_subscription — not yet implemented")
 
+    async def resume_subscription(self, subscription_id: str) -> SubscriptionInfo:
+        raise NotImplementedError("Paddle resume_subscription — not yet implemented")
+
     async def verify_webhook(self, payload: bytes, signature: str) -> WebhookEvent:
         # TODO: Implement Paddle webhook verification
         raise NotImplementedError("Paddle webhook — not yet implemented")

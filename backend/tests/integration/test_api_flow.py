@@ -71,7 +71,8 @@ def test_billing_plans(client):
     assert response.status_code == 200
     plans = response.json()
     assert len(plans) >= 1
-    assert plans[0]["id"] == "free"
+    assert plans[0]["id"] == "standard"
+    assert plans[0]["price_cents"] == 9999
 
 
 def test_integrations_list(client):

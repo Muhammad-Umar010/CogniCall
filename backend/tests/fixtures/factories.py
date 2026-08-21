@@ -9,7 +9,7 @@ def make_tenant_data(name: str = "Test Org", slug: str = "test-org") -> dict:
         "id": uuid.uuid4(),
         "name": name,
         "slug": slug,
-        "plan": "free",
+        "plan": "free_trial",
         "is_active": True,
         "created_at": datetime.now(UTC),
         "updated_at": datetime.now(UTC),

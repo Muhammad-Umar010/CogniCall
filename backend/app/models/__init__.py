@@ -24,7 +24,7 @@ class Tenant(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    plan: Mapped[str] = mapped_column(String(50), default="free")
+    plan: Mapped[str] = mapped_column(String(50), default="free_trial")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     users: Mapped[list["User"]] = relationship(back_populates="tenant")
@@ -264,7 +264,16 @@ class DocumentChunk(Base):
 
 
 # Re-export enterprise models for Alembic and imports
-from app.models.enterprise import AuditLog, HandoffQueueItem, Integration, Subscription  # noqa: E402
+from app.models.enterprise import (  # noqa: E402
+    AuditLog,
+    CrmContactLink,
+    CrmIntegration,
+    CrmSyncJob,
+    HandoffQueueItem,
+    Integration,
+    Subscription,
+    SubscriptionEvent,
+)
 
 __all__ = [
     "Tenant",
@@ -280,6 +289,10 @@ __all__ = [
     "Document",
     "DocumentChunk",
     "Subscription",
+    "SubscriptionEvent",
+    "CrmIntegration",
+    "CrmContactLink",
+    "CrmSyncJob",
     "Integration",
     "AuditLog",
     "HandoffQueueItem",
