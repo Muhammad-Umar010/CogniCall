@@ -58,12 +58,13 @@ class AgentExecuteRequest(BaseModel):
 
 
 class AgentExecuteResponse(BaseModel):
-    conversation_id: str
+    conversation_id: str | None = None
     content: str
     model: str | None = None
     finish_reason: str | None = None
     tool_calls: list[dict] | None = None
     tool_results: list[dict] | None = None
+    guardrail: dict | None = None
 
 
 class VoiceSessionRequest(BaseModel):

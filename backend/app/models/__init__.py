@@ -65,6 +65,8 @@ class Agent(Base, TimestampMixin):
     conversation_style: Mapped[str | None] = mapped_column(String(50))
     business_rules: Mapped[dict | None] = mapped_column(JSONB)
     operating_config: Mapped[dict | None] = mapped_column(JSONB)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_snapshot: Mapped[dict | None] = mapped_column(JSONB)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="agents")
 
@@ -102,6 +104,7 @@ class Call(Base, TimestampMixin):
     )
     resolution_outcome: Mapped[str | None] = mapped_column(String(50))
     is_practice: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    disposition: Mapped[str | None] = mapped_column(String(50))
 
     transcript_segments: Mapped[list["CallTranscriptSegment"]] = relationship(
         back_populates="call",
@@ -288,7 +291,10 @@ from app.models.enterprise import (  # noqa: E402
     CampaignAgentAssignment,
     CampaignCallSettings,
     CampaignContact,
+    CampaignEvent,
     CampaignKnowledgeLink,
+    CampaignPhoneNumber,
+    CampaignStatistics,
     CrmContactLink,
     CrmIntegration,
     CrmSyncJob,
@@ -324,6 +330,9 @@ __all__ = [
     "CampaignKnowledgeLink",
     "CampaignCallSettings",
     "CampaignContact",
+    "CampaignPhoneNumber",
+    "CampaignEvent",
+    "CampaignStatistics",
     "AgentTool",
     "AgentActionLog",
     "AgentPracticeSession",

@@ -43,6 +43,7 @@ class CallResponse(TimestampSchema):
     contact_id: UUID | None = None
     resolution_outcome: str | None = None
     is_practice: bool = False
+    disposition: str | None = None
 
 
 class TranscriptSegmentResponse(BaseModel):

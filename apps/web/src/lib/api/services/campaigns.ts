@@ -14,10 +14,12 @@ export interface Campaign {
   language: string;
   timezone: string;
   mode: string;
+  campaignType?: string;
   status: string;
   agentId?: string;
   fallbackEnabled: boolean;
   fallbackPolicy?: string;
+  maxConcurrentCalls?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -30,6 +32,8 @@ export interface CampaignContact {
   email?: string;
   status: string;
   notes?: string;
+  attemptCount?: number;
+  lastDisposition?: string;
 }
 
 export interface WorkforceAnalytics {
@@ -55,6 +59,43 @@ export interface CampaignAnalytics {
   autonomousResolutionRate: number;
   contactCount: number;
   knowledgeDocumentCount: number;
+  totalCalls?: number;
+  attemptedCalls?: number;
+  answeredCalls?: number;
+  completedCalls?: number;
+  failedCalls?: number;
+  answerRate?: number;
+  completionRate?: number;
+  averageDuration?: number;
+  activeCalls?: number;
+  dispositions?: Record<string, number>;
+  agentUtilization?: number;
+}
+
+export interface CampaignLiveStatus {
+  campaignId: string;
+  status: string;
+  activeCalls: number;
+  queuedContacts: number;
+  callingContacts: number;
+  completedContacts: number;
+  failedContacts: number;
+  withinCallingWindow: boolean;
+  maxConcurrentCalls: number;
+}
+
+export interface LiveMonitoredCall {
+  id: string;
+  campaignId?: string;
+  campaignName?: string;
+  agentId: string;
+  agentName?: string;
+  status: string;
+  direction: string;
+  durationSeconds?: number;
+  phoneNumber?: string;
+  transcript?: string;
+  currentAction?: string;
 }
 
 export interface AgentTool {
@@ -77,10 +118,12 @@ function toCampaign(raw: Record<string, unknown>): Campaign {
     language: String(raw.language ?? "en"),
     timezone: String(raw.timezone ?? "UTC"),
     mode: String(raw.mode ?? "both"),
+    campaignType: raw.campaign_type ? String(raw.campaign_type) : undefined,
     status: String(raw.status ?? "draft"),
     agentId: raw.agent_id ? String(raw.agent_id) : undefined,
     fallbackEnabled: Boolean(raw.fallback_enabled),
     fallbackPolicy: raw.fallback_policy ? String(raw.fallback_policy) : undefined,
+    maxConcurrentCalls: Number(raw.max_concurrent_calls ?? 1),
     createdAt: String(raw.created_at ?? ""),
     updatedAt: String(raw.updated_at ?? ""),
   };
@@ -95,6 +138,8 @@ function toContact(raw: Record<string, unknown>): CampaignContact {
     email: raw.email ? String(raw.email) : undefined,
     status: String(raw.status ?? "pending"),
     notes: raw.notes ? String(raw.notes) : undefined,
+    attemptCount: Number(raw.attempt_count ?? 0),
+    lastDisposition: raw.last_disposition ? String(raw.last_disposition) : undefined,
   };
 }
 
@@ -136,16 +181,86 @@ export async function updateCampaign(
 export async function setCampaignStatus(
   token: string,
   id: string,
-  action: "activate" | "pause" | "archive"
+  action: "activate" | "start" | "pause" | "resume" | "archive" | "ready"
 ): Promise<Campaign> {
   const path =
     action === "activate"
       ? API_ENDPOINTS.CAMPAIGNS.ACTIVATE(id)
-      : action === "pause"
-        ? API_ENDPOINTS.CAMPAIGNS.PAUSE(id)
-        : API_ENDPOINTS.CAMPAIGNS.ARCHIVE(id);
+      : action === "start"
+        ? API_ENDPOINTS.CAMPAIGNS.START(id)
+        : action === "pause"
+          ? API_ENDPOINTS.CAMPAIGNS.PAUSE(id)
+          : action === "resume"
+            ? API_ENDPOINTS.CAMPAIGNS.RESUME(id)
+            : action === "ready"
+              ? API_ENDPOINTS.CAMPAIGNS.READY(id)
+              : API_ENDPOINTS.CAMPAIGNS.ARCHIVE(id);
   const data = await api.post<Record<string, unknown>>(path, undefined, { token });
   return toCampaign(assertNotStub(data));
+}
+
+export async function scheduleCampaign(token: string, id: string, scheduledStart: string) {
+  const data = await api.post<Record<string, unknown>>(
+    API_ENDPOINTS.CAMPAIGNS.SCHEDULE(id),
+    { scheduled_start: scheduledStart },
+    { token }
+  );
+  return toCampaign(assertNotStub(data));
+}
+
+export async function importCampaignContacts(token: string, campaignId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const response = await fetch(
+    `${apiUrl}/api/v1${API_ENDPOINTS.CAMPAIGNS.CONTACTS_IMPORT(campaignId)}`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    }
+  );
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error((body && (body.detail || body.message)) || "Import failed");
+  }
+  return assertNotStub(body);
+}
+
+export async function getCampaignLive(token: string, id: string): Promise<CampaignLiveStatus> {
+  const raw = assertNotStub<Record<string, unknown>>(
+    await api.get(API_ENDPOINTS.CAMPAIGNS.LIVE(id), { token })
+  );
+  return {
+    campaignId: String(raw.campaign_id),
+    status: String(raw.status),
+    activeCalls: Number(raw.active_calls ?? 0),
+    queuedContacts: Number(raw.queued_contacts ?? 0),
+    callingContacts: Number(raw.calling_contacts ?? 0),
+    completedContacts: Number(raw.completed_contacts ?? 0),
+    failedContacts: Number(raw.failed_contacts ?? 0),
+    withinCallingWindow: Boolean(raw.within_calling_window),
+    maxConcurrentCalls: Number(raw.max_concurrent_calls ?? 1),
+  };
+}
+
+export async function listLiveCalls(token: string): Promise<LiveMonitoredCall[]> {
+  const data = assertNotStub<Array<Record<string, unknown>>>(
+    await api.get(API_ENDPOINTS.CAMPAIGNS.LIVE_CALLS, { token })
+  );
+  return data.map((raw) => ({
+    id: String(raw.id),
+    campaignId: raw.campaign_id ? String(raw.campaign_id) : undefined,
+    campaignName: raw.campaign_name ? String(raw.campaign_name) : undefined,
+    agentId: String(raw.agent_id ?? ""),
+    agentName: raw.agent_name ? String(raw.agent_name) : undefined,
+    status: String(raw.status ?? ""),
+    direction: String(raw.direction ?? ""),
+    durationSeconds: raw.duration_seconds != null ? Number(raw.duration_seconds) : undefined,
+    phoneNumber: raw.phone_number ? String(raw.phone_number) : undefined,
+    transcript: raw.transcript ? String(raw.transcript) : undefined,
+    currentAction: raw.current_action ? String(raw.current_action) : undefined,
+  }));
 }
 
 export async function assignCampaignAgent(token: string, campaignId: string, agentId: string) {
@@ -214,6 +329,17 @@ export async function getCampaignAnalytics(
     autonomousResolutionRate: Number(raw.autonomous_resolution_rate ?? 0),
     contactCount: Number(raw.contact_count ?? 0),
     knowledgeDocumentCount: Number(raw.knowledge_document_count ?? 0),
+    totalCalls: Number(raw.total_calls ?? 0),
+    attemptedCalls: Number(raw.attempted_calls ?? 0),
+    answeredCalls: Number(raw.answered_calls ?? 0),
+    completedCalls: Number(raw.completed_calls ?? 0),
+    failedCalls: Number(raw.failed_calls ?? 0),
+    answerRate: Number(raw.answer_rate ?? 0),
+    completionRate: Number(raw.completion_rate ?? 0),
+    averageDuration: Number(raw.average_duration ?? 0),
+    activeCalls: Number(raw.active_calls ?? 0),
+    dispositions: (raw.dispositions as Record<string, number>) || {},
+    agentUtilization: Number(raw.agent_utilization ?? 0),
   };
 }
 

@@ -202,6 +202,19 @@ class Campaign(Base):
     operating_hours: Mapped[dict | None] = mapped_column(JSONB)
     fallback_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     fallback_policy: Mapped[str | None] = mapped_column(Text)
+    campaign_type: Mapped[str] = mapped_column(String(20), default="blended", nullable=False)
+    max_concurrent_calls: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    schedule_config: Mapped[dict | None] = mapped_column(JSONB)
+    retry_config: Mapped[dict | None] = mapped_column(JSONB)
+    disposition_config: Mapped[dict | None] = mapped_column(JSONB)
+    guardrail_config: Mapped[dict | None] = mapped_column(JSONB)
+    allowed_tools: Mapped[list | None] = mapped_column(JSONB)
+    agent_snapshot: Mapped[dict | None] = mapped_column(JSONB)
+    scheduled_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scheduled_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    max_call_seconds: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -283,7 +296,73 @@ class CampaignContact(Base):
     status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)
     notes: Mapped[str | None] = mapped_column(Text)
     last_called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_outcome: Mapped[str | None] = mapped_column(String(50))
+    last_disposition: Mapped[str | None] = mapped_column(String(50))
+    last_call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CampaignPhoneNumber(Base):
+    __tablename__ = "campaign_phone_numbers"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "phone_number", name="uq_campaign_phone_numbers_tenant_phone"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False
+    )
+    phone_number: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(50))
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CampaignEvent(Base):
+    __tablename__ = "campaign_events"
+    __table_args__ = (UniqueConstraint("dedup_key", name="uq_campaign_events_dedup_key"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False
+    )
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    payload: Mapped[dict | None] = mapped_column(JSONB)
+    dedup_key: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CampaignStatistics(Base):
+    __tablename__ = "campaign_statistics"
+    __table_args__ = (UniqueConstraint("campaign_id", name="uq_campaign_statistics_campaign"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False
+    )
+    total_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    attempted_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    answered_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completed_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    failed_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    no_answer_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    successful_outcomes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    failed_outcomes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_duration_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tool_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tool_successes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    knowledge_retrievals: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    knowledge_hits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    objective_completions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    dispositions: Mapped[dict | None] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

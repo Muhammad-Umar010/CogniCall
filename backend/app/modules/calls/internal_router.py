@@ -198,6 +198,63 @@ async def internal_finalize_call(
     if call.status == "failed" and not call.resolution_outcome:
         call.resolution_outcome = "technical_failure"
 
+    if call.campaign_id and call.status in TERMINAL_STATUSES:
+        from app.models import Campaign, CampaignContact
+        from app.modules.campaigns.dispositions import map_disposition
+        from app.modules.campaigns.events import emit_campaign_event
+        from app.modules.campaigns.queue import apply_contact_result, clear_inflight
+        from app.modules.campaigns.statistics import record_call_finished
+
+        campaign = await db.get(Campaign, call.campaign_id)
+        if campaign is not None:
+            disposition = map_disposition(
+                call_status=call.status,
+                failure_reason=call.failure_reason,
+                resolution_outcome=call.resolution_outcome,
+                intelligence_outcome=None,
+                configured=campaign.disposition_config,
+            )
+            if not call.disposition:
+                call.disposition = disposition
+            answered = call.status == "completed" and call.duration_seconds not in (None, 0)
+            await record_call_finished(
+                db,
+                tenant_id=body.tenant_id,
+                campaign_id=campaign.id,
+                status=call.status,
+                disposition=call.disposition,
+                duration_seconds=call.duration_seconds,
+                answered=answered or call.status == "completed",
+            )
+            if call.contact_id:
+                contact = await db.get(CampaignContact, call.contact_id)
+                if contact is not None:
+                    await apply_contact_result(
+                        db,
+                        contact=contact,
+                        campaign=campaign,
+                        call=call,
+                        disposition=call.disposition or disposition,
+                    )
+            else:
+                await clear_inflight(campaign.id, call.id)
+            event_name = (
+                "campaign.call.completed" if call.status == "completed" else "campaign.call.failed"
+            )
+            await emit_campaign_event(
+                db,
+                tenant_id=body.tenant_id,
+                campaign_id=campaign.id,
+                event_type=event_name,
+                payload={
+                    "call_id": str(call.id),
+                    "status": call.status,
+                    "disposition": call.disposition,
+                    "resolution_outcome": call.resolution_outcome,
+                },
+                dedup_key=f"{event_name}:{call.id}",
+            )
+
     await db.flush()
 
     await emit_call_event(

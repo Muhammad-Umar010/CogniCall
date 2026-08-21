@@ -97,9 +97,24 @@ class AgentService:
         is_practice: bool = False,
         practice_session_id: str | None = None,
         max_tool_rounds: int = MAX_TOOL_ROUNDS,
+        restricted_topics: list[str] | None = None,
+        guardrails: dict | None = None,
     ) -> dict:
         if not user_message.strip():
             raise ValidationError("user_message is required")
+
+        from app.services.guardrails import restricted_topic_hit, safe_fallback_message
+
+        topics = restricted_topics or (guardrails or {}).get("restricted_topics") or []
+        hit = restricted_topic_hit(user_message, topics)
+        if hit:
+            return {
+                "conversation_id": conversation_id,
+                "content": safe_fallback_message(f"restricted topic '{hit}'"),
+                "tool_calls": None,
+                "tool_results": [],
+                "guardrail": {"blocked": True, "reason": f"restricted_topic:{hit}"},
+            }
 
         if conversation_id:
             meta = await self._conversations.get_metadata(conversation_id)
@@ -151,6 +166,9 @@ class AgentService:
             authorized_tools=authorized_tools,
         )
         allowed = {spec["function"]["name"] for spec in tool_specs} if tool_specs else set()
+        if guardrails:
+            configured = int(guardrails.get("max_tool_calls") or max_tool_rounds)
+            max_tool_rounds = max(1, min(max_tool_rounds, configured))
         options = LLMCompletionOptions(model=model, temperature=temperature, tools=tool_specs)
         result = await self._llm.complete(messages, options)
 

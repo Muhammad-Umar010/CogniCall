@@ -16,12 +16,22 @@ class CampaignCreateRequest(BaseModel):
     region: str | None = None
     language: str = "en"
     timezone: str = "UTC"
-    mode: str = "both"
+    mode: str | None = None
+    campaign_type: str | None = None
     agent_id: UUID | None = None
     business_rules: dict | None = None
     operating_hours: dict | None = None
     fallback_enabled: bool = False
     fallback_policy: str | None = None
+    max_concurrent_calls: int = Field(default=1, ge=1, le=50)
+    schedule_config: dict | None = None
+    retry_config: dict | None = None
+    disposition_config: dict | None = None
+    guardrail_config: dict | None = None
+    allowed_tools: list[str] | None = None
+    max_call_seconds: int | None = Field(default=None, ge=30, le=7200)
+    scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
 
 
 class CampaignUpdateRequest(BaseModel):
@@ -33,11 +43,21 @@ class CampaignUpdateRequest(BaseModel):
     language: str | None = None
     timezone: str | None = None
     mode: str | None = None
+    campaign_type: str | None = None
     agent_id: UUID | None = None
     business_rules: dict | None = None
     operating_hours: dict | None = None
     fallback_enabled: bool | None = None
     fallback_policy: str | None = None
+    max_concurrent_calls: int | None = Field(default=None, ge=1, le=50)
+    schedule_config: dict | None = None
+    retry_config: dict | None = None
+    disposition_config: dict | None = None
+    guardrail_config: dict | None = None
+    allowed_tools: list[str] | None = None
+    max_call_seconds: int | None = Field(default=None, ge=30, le=7200)
+    scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
 
 
 class CampaignResponse(TimestampSchema):
@@ -51,12 +71,24 @@ class CampaignResponse(TimestampSchema):
     language: str
     timezone: str
     mode: str
+    campaign_type: str = "blended"
     status: str
     agent_id: UUID | None
     business_rules: dict | None = None
     operating_hours: dict | None = None
     fallback_enabled: bool
     fallback_policy: str | None = None
+    max_concurrent_calls: int = 1
+    schedule_config: dict | None = None
+    retry_config: dict | None = None
+    disposition_config: dict | None = None
+    guardrail_config: dict | None = None
+    allowed_tools: list[str] | None = None
+    max_call_seconds: int | None = None
+    scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
 
 
 class CampaignAssignmentRequest(BaseModel):
@@ -131,6 +163,113 @@ class CampaignContactResponse(TimestampSchema):
     status: str
     notes: str | None
     last_called_at: datetime | None = None
+    attempt_count: int = 0
+    next_retry_at: datetime | None = None
+    last_outcome: str | None = None
+    last_disposition: str | None = None
+    last_call_id: UUID | None = None
+
+
+class CampaignContactImportResponse(BaseModel):
+    created: int
+    duplicates: int
+    invalid: int
+    errors: list[str] = Field(default_factory=list)
+
+
+class CampaignScheduleRequest(BaseModel):
+    scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
+    timezone: str | None = None
+    schedule_config: dict | None = None
+
+
+class CampaignPhoneNumberRequest(BaseModel):
+    phone_number: str = Field(min_length=8, max_length=32)
+    provider: str | None = None
+    is_primary: bool = False
+
+
+class CampaignPhoneNumberResponse(BaseSchema):
+    id: UUID
+    campaign_id: UUID
+    phone_number: str
+    provider: str | None = None
+    is_primary: bool = False
+    created_at: datetime | None = None
+
+
+class CampaignLiveStatusResponse(BaseModel):
+    campaign_id: UUID
+    status: str
+    active_calls: int
+    queued_contacts: int
+    calling_contacts: int
+    completed_contacts: int
+    failed_contacts: int
+    within_calling_window: bool
+    max_concurrent_calls: int
+
+
+class CampaignAnalyticsResponse(BaseModel):
+    campaign_id: UUID
+    eligible_completed_calls: int
+    autonomously_resolved: int
+    unresolved: int
+    exceptional_fallback: int
+    autonomous_resolution_rate: float
+    contact_count: int
+    knowledge_document_count: int
+    total_calls: int = 0
+    attempted_calls: int = 0
+    answered_calls: int = 0
+    completed_calls: int = 0
+    failed_calls: int = 0
+    no_answer_calls: int = 0
+    no_answer_rate: float = 0.0
+    answer_rate: float = 0.0
+    completion_rate: float = 0.0
+    average_duration: float = 0.0
+    successful_outcomes: int = 0
+    failed_outcomes: int = 0
+    dispositions: dict = Field(default_factory=dict)
+    calls_per_hour: float = 0.0
+    agent_utilization: float = 0.0
+    tool_success_rate: float = 0.0
+    knowledge_retrieval_success: float = 0.0
+    objective_completion: int = 0
+    active_calls: int = 0
+
+
+class AgentPerformanceResponse(BaseModel):
+    agent_id: UUID
+    successful_conversations: int
+    failed_conversations: int
+    objective_completion: int
+    average_duration: float
+    tool_success_rate: float
+    knowledge_retrieval_success: float
+    unanswered_questions: int
+    common_failure_reasons: list[dict]
+    sentiment_trends: dict
+    termination_reasons: dict
+
+
+class LiveCallMonitorResponse(BaseModel):
+    id: UUID
+    campaign_id: UUID | None = None
+    campaign_name: str | None = None
+    agent_id: UUID
+    agent_name: str | None = None
+    status: str
+    direction: str
+    duration_seconds: int | None = None
+    contact_id: UUID | None = None
+    phone_number: str | None = None
+    transcript: str | None = None
+    current_action: str | None = None
+    tool_status: str | None = None
+    started_at: datetime | None = None
 
 
 class AgentToolUpdateRequest(BaseModel):
@@ -204,17 +343,6 @@ class WorkforceAnalyticsResponse(BaseModel):
     campaign_count: int
     active_campaign_count: int
     active_agent_count: int
-
-
-class CampaignAnalyticsResponse(BaseModel):
-    campaign_id: UUID
-    eligible_completed_calls: int
-    autonomously_resolved: int
-    unresolved: int
-    exceptional_fallback: int
-    autonomous_resolution_rate: float
-    contact_count: int
-    knowledge_document_count: int
 
 
 class CampaignOutboundRequest(BaseModel):

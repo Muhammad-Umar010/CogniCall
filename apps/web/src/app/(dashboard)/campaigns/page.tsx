@@ -27,7 +27,7 @@ export default function CampaignsPage() {
     if (!accessToken || !name.trim()) return;
     setCreating(true);
     try {
-      await createCampaign(accessToken, { name: name.trim(), mode: "both" });
+      await createCampaign(accessToken, { name: name.trim(), mode: "blended" });
       setName("");
       toast({ title: "Campaign created" });
       await refresh();
@@ -83,14 +83,14 @@ export default function CampaignsPage() {
               <Card className="h-full transition-colors hover:bg-accent/40">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-lg">{campaign.name}</CardTitle>
-                  <Badge variant={campaign.status === "active" ? "success" : "secondary"}>
+                  <Badge variant={campaign.status === "running" || campaign.status === "active" ? "success" : "secondary"}>
                     {campaign.status}
                   </Badge>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   <p>{campaign.description || "No description"}</p>
                   <p className="mt-2">
-                    Mode {campaign.mode} · {campaign.language.toUpperCase()} · fallback{" "}
+                    {campaign.campaignType || campaign.mode} · {campaign.language.toUpperCase()} · fallback{" "}
                     {campaign.fallbackEnabled ? "enabled" : "disabled"}
                   </p>
                 </CardContent>

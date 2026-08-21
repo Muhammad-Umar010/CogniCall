@@ -34,7 +34,7 @@ def test_campaign_crud_and_lifecycle(client):
 
     activate = client.post(f"{API}/campaigns/{campaign_id}/activate", headers=headers)
     assert activate.status_code == 200
-    assert activate.json()["status"] == "active"
+    assert activate.json()["status"] == "running"
 
     paused = client.post(f"{API}/campaigns/{campaign_id}/pause", headers=headers)
     assert paused.json()["status"] == "paused"

@@ -16,7 +16,10 @@ from app.models import (
     CampaignAgentAssignment,
     CampaignCallSettings,
     CampaignContact,
+    CampaignEvent,
     CampaignKnowledgeLink,
+    CampaignPhoneNumber,
+    CampaignStatistics,
 )
 from app.repositories.base import BaseRepository
 
@@ -32,6 +35,11 @@ class CampaignRepository(BaseRepository[Campaign]):
 
     async def list_by_status(self, status: str) -> list[Campaign]:
         query = self._scoped_query().where(Campaign.status == status)
+        result = await self._db.execute(query)
+        return list(result.scalars().all())
+
+    async def list_by_statuses(self, statuses: tuple[str, ...]) -> list[Campaign]:
+        query = self._scoped_query().where(Campaign.status.in_(statuses))
         result = await self._db.execute(query)
         return list(result.scalars().all())
 
@@ -123,6 +131,65 @@ class CampaignContactRepository(BaseRepository[CampaignContact]):
         )
         result = await self._db.execute(query)
         return int(result.scalar_one())
+
+    async def count_by_status(self, campaign_id: UUID, status: str) -> int:
+        from sqlalchemy import func
+
+        query = select(func.count()).select_from(CampaignContact).where(
+            CampaignContact.tenant_id == self._tenant_id,
+            CampaignContact.campaign_id == campaign_id,
+            CampaignContact.status == status,
+        )
+        result = await self._db.execute(query)
+        return int(result.scalar_one())
+
+    async def get_by_phone(self, campaign_id: UUID, phone_number: str) -> CampaignContact | None:
+        query = self._scoped_query().where(
+            CampaignContact.campaign_id == campaign_id,
+            CampaignContact.phone_number == phone_number,
+        )
+        result = await self._db.execute(query)
+        return result.scalar_one_or_none()
+
+
+class CampaignPhoneNumberRepository(BaseRepository[CampaignPhoneNumber]):
+    def __init__(self, db: AsyncSession, tenant_id: UUID | None = None) -> None:
+        super().__init__(db, CampaignPhoneNumber, tenant_id)
+
+    async def list_for_campaign(self, campaign_id: UUID) -> list[CampaignPhoneNumber]:
+        query = self._scoped_query().where(CampaignPhoneNumber.campaign_id == campaign_id)
+        result = await self._db.execute(query)
+        return list(result.scalars().all())
+
+    async def find_by_phone(self, phone_number: str) -> CampaignPhoneNumber | None:
+        query = select(CampaignPhoneNumber).where(CampaignPhoneNumber.phone_number == phone_number)
+        result = await self._db.execute(query)
+        return result.scalar_one_or_none()
+
+
+class CampaignEventRepository(BaseRepository[CampaignEvent]):
+    def __init__(self, db: AsyncSession, tenant_id: UUID) -> None:
+        super().__init__(db, CampaignEvent, tenant_id)
+
+    async def list_for_campaign(self, campaign_id: UUID, limit: int = 50) -> list[CampaignEvent]:
+        query = (
+            self._scoped_query()
+            .where(CampaignEvent.campaign_id == campaign_id)
+            .order_by(CampaignEvent.created_at.desc())
+            .limit(limit)
+        )
+        result = await self._db.execute(query)
+        return list(result.scalars().all())
+
+
+class CampaignStatisticsRepository(BaseRepository[CampaignStatistics]):
+    def __init__(self, db: AsyncSession, tenant_id: UUID) -> None:
+        super().__init__(db, CampaignStatistics, tenant_id)
+
+    async def get_for_campaign(self, campaign_id: UUID) -> CampaignStatistics | None:
+        query = self._scoped_query().where(CampaignStatistics.campaign_id == campaign_id)
+        result = await self._db.execute(query)
+        return result.scalar_one_or_none()
 
 
 class AgentToolRepository(BaseRepository[AgentTool]):

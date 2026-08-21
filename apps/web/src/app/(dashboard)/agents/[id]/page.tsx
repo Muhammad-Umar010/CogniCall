@@ -10,9 +10,10 @@ import {
 } from "@/components/shared/status-states";
 import { AgentForm, type AgentFormValues } from "@/components/features/agents/agent-form";
 import { AgentDeployPanel } from "@/components/features/agents/agent-deploy-panel";
+import { Button } from "@/components/ui/button";
 import { useAsyncQuery } from "@/hooks/use-async-query";
 import { useAuthStore } from "@/store/auth-store";
-import { getAgent, updateAgent } from "@/lib/api/services/agents";
+import { getAgent, pauseAgent, publishAgent, updateAgent } from "@/lib/api/services/agents";
 import { ApiError } from "@/lib/api/errors";
 import { toast } from "@/hooks/use-toast";
 
@@ -54,7 +55,33 @@ export default function AgentDetailPage() {
     <div>
       <PageHeader
         title={agent?.name ?? "Edit Agent"}
-        description="Update agent configuration and status."
+        description="Update agent configuration, publish a snapshot, and deploy to campaigns."
+        action={
+          accessToken && agent ? (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await publishAgent(accessToken, id);
+                  toast({ title: "Agent published" });
+                  await refresh();
+                }}
+              >
+                Publish
+              </Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await pauseAgent(accessToken, id);
+                  toast({ title: "Agent paused" });
+                  await refresh();
+                }}
+              >
+                Pause
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       {backendPending && (

@@ -9,6 +9,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.modules.campaigns.dispositions import DEFAULT_DISPOSITIONS
+from app.modules.campaigns.state import (
+    AGENT_LIFECYCLE_STATUSES,
+    CAMPAIGN_MODES,
+    CAMPAIGN_STATUSES,
+    CAMPAIGN_TYPES,
+    CONTACT_STATUSES,
+)
+
 DEFAULT_ENABLED_TOOLS = (
     "knowledge_search",
     "crm_lookup",
@@ -112,6 +121,15 @@ TOOL_CATALOG: list[dict[str, Any]] = [
         "executable": True,
     },
     {
+        "id": "appointment_book",
+        "name": "Appointment book",
+        "description": "Book an appointment via configured webhook. Returns configuration_required if unset.",
+        "category": "integration",
+        "requires_configuration": True,
+        "default_enabled": False,
+        "executable": True,
+    },
+    {
         "id": FALLBACK_TOOL_ID,
         "name": "Exceptional human fallback",
         "description": "Optional exceptional safety fallback. Disabled unless the organization enables it.",
@@ -142,8 +160,37 @@ RESOLUTION_OUTCOMES = (
     "provider_failure",
 )
 
-CAMPAIGN_STATUSES = ("draft", "active", "paused", "completed", "archived")
-CAMPAIGN_MODES = ("inbound", "outbound", "both")
+DEFAULT_GUARDRAILS = {
+    "max_call_seconds": 600,
+    "max_tool_calls": 5,
+    "restricted_topics": [],
+    "prohibited_actions": [],
+    "pii_redaction": True,
+    "knowledge_only_for_company_facts": True,
+}
+
+DEFAULT_RETRY_CONFIG = {
+    "max_attempts": 3,
+    "retry_delay_seconds": 300,
+    "retryable_outcomes": ["NO_ANSWER", "BUSY", "TEMPORARY_FAILURE", "VOICEMAIL"],
+    "non_retryable_outcomes": [
+        "OPTED_OUT",
+        "WRONG_NUMBER",
+        "SALE_COMPLETED",
+        "APPOINTMENT_BOOKED",
+        "BILLING_RESOLVED",
+        "INFORMATION_PROVIDED",
+        "NOT_INTERESTED",
+        "COMPLAINT",
+    ],
+}
+
+DEFAULT_SCHEDULE_CONFIG = {
+    "days": ["mon", "tue", "wed", "thu", "fri"],
+    "windows": [{"start": "09:00", "end": "17:00"}],
+}
+
+CAMPAIGN_DISPOSITIONS = DEFAULT_DISPOSITIONS
 
 
 def get_tool_definition(tool_id: str) -> dict[str, Any] | None:

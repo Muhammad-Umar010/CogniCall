@@ -119,7 +119,8 @@ class Settings(BaseSettings):
     SALESFORCE_CLIENT_ID: str = ""
     SALESFORCE_CLIENT_SECRET: str = ""
     SALESFORCE_REDIRECT_URI: str = ""
-    SALESFORCE_LOGIN_URL: str = "https://login.salesforce.com"
+    CAMPAIGN_QUEUE_ENABLED: bool = True
+    CAMPAIGN_QUEUE_INTERVAL_SECONDS: int = 5
 
     @field_validator("ALLOWED_DOCUMENT_TYPES", mode="before")
     @classmethod

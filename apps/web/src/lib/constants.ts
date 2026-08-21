@@ -24,6 +24,7 @@ export const ROUTES = {
   CAMPAIGN_DETAIL: (id: string) => `/campaigns/${id}`,
   PRACTICE: "/practice",
   WORKFORCE: "/workforce",
+  MONITORING: "/monitoring",
   SETTINGS: "/settings",
 } as const;
 
@@ -34,6 +35,7 @@ export const NAV_ITEMS = [
   { label: "Practice Lab", href: ROUTES.PRACTICE, icon: "FlaskConical" },
   { label: "AI Workforce", href: ROUTES.WORKFORCE, icon: "Gauge" },
   { label: "Calls", href: ROUTES.CALLS, icon: "Phone" },
+  { label: "Live Monitoring", href: ROUTES.MONITORING, icon: "Radio" },
   { label: "Knowledge", href: ROUTES.KNOWLEDGE, icon: "BookOpen" },
   { label: "Voice Lab", href: ROUTES.VOICE, icon: "Mic" },
   { label: "Analytics", href: ROUTES.ANALYTICS, icon: "BarChart3" },
@@ -42,7 +44,15 @@ export const NAV_ITEMS = [
   { label: "Settings", href: ROUTES.SETTINGS, icon: "Settings" },
 ] as const;
 
-export const AGENT_STATUSES = ["draft", "active", "paused", "archived"] as const;
+export const AGENT_STATUSES = [
+  "draft",
+  "testing",
+  "published",
+  "deployed",
+  "paused",
+  "archived",
+  "active",
+] as const;
 export const CALL_STATUSES = [
   "queued",
   "initiating",

@@ -254,6 +254,20 @@ class IntelligenceProcessor:
         record.processing_status = "completed"
         record.processing_error = None
 
+        if call.campaign_id:
+            from app.models import Campaign
+            from app.modules.campaigns.dispositions import map_disposition
+
+            campaign = await self._db.get(Campaign, call.campaign_id)
+            if campaign is not None:
+                call.disposition = map_disposition(
+                    call_status=call.status,
+                    failure_reason=call.failure_reason,
+                    resolution_outcome=call.resolution_outcome,
+                    intelligence_outcome=record.outcome,
+                    configured=campaign.disposition_config,
+                )
+
         perf_eval = result.get("agent_performance_eval") or {}
         record.agent_performance = {
             **measured,

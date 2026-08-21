@@ -1,5 +1,6 @@
 """Agent service layer."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,15 +88,41 @@ class AgentService:
         telephony = get_telephony_provider()
         phone_number = data.phone_number if data else None
 
-        agent.status = "active" if telephony.is_configured() else "pending_telephony"
+        agent.status = "deployed" if telephony.is_configured() else "pending_telephony"
         agent.is_active = True
         if phone_number:
             agent.phone_number = phone_number
         elif not agent.phone_number and settings.TWILIO_PHONE_NUMBER:
             agent.phone_number = settings.TWILIO_PHONE_NUMBER
+        if agent.published_snapshot is None:
+            agent.published_snapshot = {
+                "name": agent.name,
+                "display_name": agent.display_name,
+                "voice_id": agent.voice_id,
+                "system_prompt": agent.system_prompt,
+                "greeting": agent.greeting,
+                "personality": agent.personality,
+                "closing_behavior": agent.closing_behavior,
+                "language": agent.language,
+                "business_rules": agent.business_rules,
+            }
+            agent.published_at = datetime.now(UTC)
 
         await self._db.flush()
         await self._db.refresh(agent)
+
+        from app.modules.campaigns.events import emit_campaign_event
+        from app.repositories.campaign import CampaignAssignmentRepository
+
+        assignments = await CampaignAssignmentRepository(self._db, self._tenant_id).list_for_agent(agent.id)
+        for assignment in assignments:
+            await emit_campaign_event(
+                self._db,
+                tenant_id=self._tenant_id,
+                campaign_id=assignment.campaign_id,
+                event_type="agent.deployed",
+                payload={"agent_id": str(agent.id)},
+            )
 
         telephony_status = "configured" if telephony.is_configured() else "not_configured"
         message = (
@@ -116,10 +143,54 @@ class AgentService:
         if agent is None:
             raise NotFoundError("Agent", str(agent_id))
         agent.is_active = is_active
-        if is_active and agent.status == "draft":
-            agent.status = "active"
-        if not is_active and agent.status == "active":
+        if is_active and agent.status in {"draft", "paused"}:
+            agent.status = "deployed"
+        if not is_active and agent.status in {"active", "deployed"}:
             agent.status = "paused"
+        await self._db.flush()
+        await self._db.refresh(agent)
+        return self._to_response(agent)
+
+    async def publish_agent(self, agent_id: UUID) -> AgentResponse:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+        agent.published_snapshot = {
+            "name": agent.name,
+            "display_name": agent.display_name,
+            "voice_id": agent.voice_id,
+            "system_prompt": agent.system_prompt,
+            "greeting": agent.greeting,
+            "personality": agent.personality,
+            "closing_behavior": agent.closing_behavior,
+            "language": agent.language,
+            "business_rules": agent.business_rules,
+        }
+        agent.published_at = datetime.now(UTC)
+        if agent.status in {"draft", "testing"}:
+            agent.status = "published"
+        await self._db.flush()
+        await self._db.refresh(agent)
+        return self._to_response(agent)
+
+    async def pause_agent(self, agent_id: UUID) -> AgentResponse:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+        agent.status = "paused"
+        agent.is_active = False
+        from app.modules.campaigns.events import emit_campaign_event
+        from app.repositories.campaign import CampaignAssignmentRepository
+
+        assignments = await CampaignAssignmentRepository(self._db, self._tenant_id).list_for_agent(agent.id)
+        for assignment in assignments:
+            await emit_campaign_event(
+                self._db,
+                tenant_id=self._tenant_id,
+                campaign_id=assignment.campaign_id,
+                event_type="agent.paused",
+                payload={"agent_id": str(agent.id)},
+            )
         await self._db.flush()
         await self._db.refresh(agent)
         return self._to_response(agent)

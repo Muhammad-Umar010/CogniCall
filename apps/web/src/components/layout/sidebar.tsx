@@ -14,6 +14,7 @@ import {
   Mic,
   Phone,
   Plug,
+  Radio,
   Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const ICONS = {
   FlaskConical,
   Gauge,
   Phone,
+  Radio,
   BookOpen,
   BarChart3,
   Mic,

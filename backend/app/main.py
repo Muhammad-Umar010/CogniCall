@@ -30,8 +30,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     from app.modules.websocket.service import start_redis_subscriber
 
     await start_redis_subscriber()
+    from app.modules.campaigns.worker import start_campaign_worker
+
+    await start_campaign_worker()
     yield
     from app.modules.websocket.service import stop_redis_subscriber
+    from app.modules.campaigns.worker import stop_campaign_worker
+
+    await stop_campaign_worker()
 
     await stop_redis_subscriber()
     await close_redis()

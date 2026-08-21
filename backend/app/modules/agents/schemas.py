@@ -1,5 +1,6 @@
 """Agent Pydantic schemas."""
 
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -58,6 +59,7 @@ class AgentResponse(TimestampSchema):
     conversation_style: str | None = None
     business_rules: dict | None = None
     operating_config: dict | None = None
+    published_at: datetime | None = None
 
 
 class AgentDeployRequest(BaseModel):

@@ -20,11 +20,14 @@ import {
   assignCampaignAgent,
   assignCampaignKnowledge,
   createCampaignContact,
+  importCampaignContacts,
   getCampaign,
   getCampaignAnalytics,
+  getCampaignLive,
   listAgentTools,
   listCampaignContacts,
   listCampaignKnowledge,
+  scheduleCampaign,
   setAgentTool,
   setCampaignStatus,
   updateCampaign,
@@ -39,16 +42,17 @@ export default function CampaignDetailPage() {
 
   const fetchDetail = useCallback(
     async (token: string) => {
-      const [campaign, analytics, contacts, knowledge, agents] = await Promise.all([
+      const [campaign, analytics, contacts, knowledge, agents, live] = await Promise.all([
         getCampaign(token, id),
         getCampaignAnalytics(token, id),
         listCampaignContacts(token, id),
         listCampaignKnowledge(token, id),
         listAgents(token),
+        getCampaignLive(token, id).catch(() => null),
       ]);
       const agentId = campaign.agentId ?? agents.items[0]?.id;
       const tools = agentId ? await listAgentTools(token, agentId) : [];
-      return { campaign, analytics, contacts, knowledge, agents, tools, agentId };
+      return { campaign, analytics, contacts, knowledge, agents, tools, agentId, live };
     },
     [id]
   );
@@ -71,7 +75,7 @@ export default function CampaignDetailPage() {
   if (loading) return <LoadingState message="Loading campaign..." />;
   if (error || !data) return <ErrorState message={error ?? "Not found"} onRetry={() => void refresh()} />;
 
-  const { campaign, analytics, contacts, knowledge, agents, tools, agentId } = data;
+  const { campaign, analytics, contacts, knowledge, agents, tools, agentId, live } = data;
 
   return (
     <div>
@@ -79,19 +83,40 @@ export default function CampaignDetailPage() {
         title={campaign.name}
         description="Overview, agent, knowledge, tools, contacts, analytics, and settings."
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void run("Ready", () => setCampaignStatus(accessToken!, id, "ready"))}>
+              Ready
+            </Button>
+            <Button onClick={() => void run("Started", () => setCampaignStatus(accessToken!, id, "start"))}>
+              Start
+            </Button>
             <Button variant="outline" onClick={() => void run("Paused", () => setCampaignStatus(accessToken!, id, "pause"))}>
               Pause
             </Button>
-            <Button onClick={() => void run("Activated", () => setCampaignStatus(accessToken!, id, "activate"))}>
-              Activate
+            <Button variant="outline" onClick={() => void run("Resumed", () => setCampaignStatus(accessToken!, id, "resume"))}>
+              Resume
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                void run("Scheduled", () =>
+                  scheduleCampaign(accessToken!, id, new Date(Date.now() + 3600_000).toISOString())
+                )
+              }
+            >
+              Schedule
+            </Button>
+            <Button variant="outline" onClick={() => void run("Archived", () => setCampaignStatus(accessToken!, id, "archive"))}>
+              Archive
             </Button>
           </div>
         }
       />
       <div className="mb-4 flex gap-2">
-        <Badge variant={campaign.status === "active" ? "success" : "secondary"}>{campaign.status}</Badge>
-        <Badge variant="outline">{campaign.mode}</Badge>
+        <Badge variant={campaign.status === "running" || campaign.status === "active" ? "success" : "secondary"}>
+          {campaign.status}
+        </Badge>
+        <Badge variant="outline">{campaign.campaignType || campaign.mode}</Badge>
         <Badge variant={campaign.fallbackEnabled ? "destructive" : "outline"}>
           Human fallback {campaign.fallbackEnabled ? "on" : "off"}
         </Badge>
@@ -121,12 +146,12 @@ export default function CampaignDetailPage() {
                 <p className="text-2xl font-bold">{analytics.autonomouslyResolved}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Unresolved</p>
-                <p className="text-2xl font-bold">{analytics.unresolved}</p>
+                <p className="text-sm text-muted-foreground">Active calls</p>
+                <p className="text-2xl font-bold">{live?.activeCalls ?? analytics.activeCalls ?? 0}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Exceptional fallback</p>
-                <p className="text-2xl font-bold">{analytics.exceptionalFallback}</p>
+                <p className="text-sm text-muted-foreground">Answer rate</p>
+                <p className="text-2xl font-bold">{analytics.answerRate ?? 0}%</p>
               </div>
             </CardContent>
           </Card>
@@ -209,6 +234,15 @@ export default function CampaignDetailPage() {
                 >
                   Add
                 </Button>
+                <Input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file || !accessToken) return;
+                    void run("Contacts imported", () => importCampaignContacts(accessToken, id, file));
+                  }}
+                />
               </div>
               {(contacts.items ?? []).length === 0 && (
                 <p className="text-sm text-muted-foreground">No contacts yet.</p>

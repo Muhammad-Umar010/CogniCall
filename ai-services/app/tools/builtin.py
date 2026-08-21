@@ -111,6 +111,18 @@ class AppointmentLookupTool(BackendDelegatedTool):
         )
 
 
+class AppointmentBookTool(BackendDelegatedTool):
+    def __init__(self) -> None:
+        super().__init__(
+            "appointment_book",
+            "Book an appointment via configured webhook. Returns configuration_required if unset.",
+            properties={
+                "query": {"type": "string", "description": "Appointment booking details"},
+                "payload": {"type": "object", "description": "Structured booking payload"},
+            },
+        )
+
+
 class OrderLookupTool(BackendDelegatedTool):
     def __init__(self) -> None:
         super().__init__(

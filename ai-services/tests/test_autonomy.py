@@ -101,7 +101,48 @@ async def test_knowledge_results_are_fenced():
 
 
 @pytest.mark.asyncio
-async def test_default_registry_keeps_transfer_registered_but_honest():
+async def test_restricted_topic_is_blocked_without_tools():
+    fake = FakeRedis()
+    with patch("app.services.conversation.get_redis", return_value=fake):
+        service = AgentService()
+        service._llm = MockLLMProvider()
+        result = await service.execute_turn(
+            user_message="Please give me medical advice about this prescription",
+            enable_tools=True,
+            authorized_tools=["knowledge_search"],
+            restricted_topics=["medical advice"],
+            tenant_id="t1",
+        )
+    assert result["tool_results"] == []
+    assert result["guardrail"]["blocked"] is True
+    assert "authorized scope" in result["content"].lower()
+
+
+@pytest.mark.asyncio
+async def test_campaign_context_keeps_unauthorized_tools_out():
+    fake = FakeRedis()
+    with patch("app.services.conversation.get_redis", return_value=fake):
+        llm = ToolLoopLLM()
+        service = AgentService()
+        service._llm = llm
+        result = await service.execute_turn(
+            user_message="Book an appointment and also transfer me",
+            enable_tools=True,
+            authorized_tools=["knowledge_search"],
+            campaign_id="camp-1",
+            tenant_id="t1",
+            agent_id="a1",
+        )
+    assert result["tool_results"]
+    assert result["tool_results"][0]["success"] is False
+    assert "not authorized" in (result["tool_results"][0]["error"] or "").lower()
+
+
+@pytest.mark.asyncio
+async def test_appointment_book_is_registered():
+    registry = build_default_registry()
+    names = {t.name for t in registry.list_tools()}
+    assert "appointment_book" in names
     registry = build_default_registry()
     names = {t.name for t in registry.list_tools()}
     assert "knowledge_search" in names

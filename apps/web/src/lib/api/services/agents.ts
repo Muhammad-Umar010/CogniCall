@@ -73,3 +73,21 @@ export async function deployAgent(
   );
   return assertNotStub<Record<string, unknown>>(data);
 }
+
+export async function publishAgent(token: string, id: string) {
+  return assertNotStub(
+    await api.post<Record<string, unknown>>(API_ENDPOINTS.AGENTS.PUBLISH(id), undefined, { token })
+  );
+}
+
+export async function pauseAgent(token: string, id: string) {
+  return assertNotStub(
+    await api.post<Record<string, unknown>>(API_ENDPOINTS.AGENTS.PAUSE(id), undefined, { token })
+  );
+}
+
+export async function getAgentPerformance(token: string, id: string) {
+  return assertNotStub<Record<string, unknown>>(
+    await api.get(API_ENDPOINTS.AGENTS.PERFORMANCE(id), { token })
+  );
+}

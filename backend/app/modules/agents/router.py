@@ -8,7 +8,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.modules.agents.schemas import AgentCreateRequest, AgentDeployRequest, AgentResponse, AgentUpdateRequest
 from app.modules.agents.service import AgentService
 from app.modules.campaigns.catalog import catalog_public
-from app.modules.campaigns.schemas import AgentToolUpdateRequest
+from app.modules.campaigns.schemas import AgentPerformanceResponse, AgentToolUpdateRequest
 from app.modules.campaigns.service import CampaignService
 from app.schemas.common import PaginatedResponse
 
@@ -62,6 +62,16 @@ async def deploy_agent(
     return await AgentService(db, user.tenant_id).deploy_agent(agent_id, data)
 
 
+@router.post("/{agent_id}/publish", response_model=AgentResponse)
+async def publish_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
+    return await AgentService(db, user.tenant_id).publish_agent(agent_id)
+
+
+@router.post("/{agent_id}/pause", response_model=AgentResponse)
+async def pause_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
+    return await AgentService(db, user.tenant_id).pause_agent(agent_id)
+
+
 @router.post("/{agent_id}/activate", response_model=AgentResponse)
 async def activate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
     return await AgentService(db, user.tenant_id).set_active(agent_id, True)
@@ -70,6 +80,13 @@ async def activate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> Ag
 @router.post("/{agent_id}/deactivate", response_model=AgentResponse)
 async def deactivate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
     return await AgentService(db, user.tenant_id).set_active(agent_id, False)
+
+
+@router.get("/{agent_id}/performance", response_model=AgentPerformanceResponse)
+async def agent_performance(
+    agent_id: UUID, user: CurrentUser, db: DbSession
+) -> AgentPerformanceResponse:
+    return await CampaignService(db, user.tenant_id).agent_performance(agent_id)
 
 
 @router.get("/{agent_id}/tools")

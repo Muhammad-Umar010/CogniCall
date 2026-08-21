@@ -127,6 +127,8 @@ class RealtimeVoiceEngine:
         self._knowledge_document_ids = agent_info.get("knowledge_document_ids")
         self._campaign_id = agent_info.get("campaign_id")
         self._fallback_enabled = bool(agent_info.get("fallback_enabled"))
+        self._guardrails = agent_info.get("guardrails") or {}
+        self._max_tool_calls = int(agent_info.get("max_tool_calls") or self._guardrails.get("max_tool_calls") or 5)
         self._content_type = payload.content_type
         self._tts_output_format = payload.tts_output_format
         system_prompt = payload.system_prompt or agent_info.get("system_prompt") or ""
@@ -376,6 +378,7 @@ class RealtimeVoiceEngine:
                 knowledge_document_ids=self._knowledge_document_ids,
                 campaign_id=self._campaign_id,
                 fallback_enabled=self._fallback_enabled,
+                max_tool_rounds=getattr(self, "_max_tool_calls", 5),
             ):
                 if self._tts_cancel.is_set():
                     break

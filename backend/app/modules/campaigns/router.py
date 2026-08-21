@@ -1,26 +1,33 @@
-"""Campaign, tool catalog, contacts, and workforce analytics routes."""
+"""Campaign, tool catalog, contacts, queue, and workforce analytics routes."""
 
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 
 from app.api.deps import CurrentUser, DbSession
 from app.modules.campaigns.catalog import catalog_public
 from app.modules.campaigns.schemas import (
+    AgentPerformanceResponse,
     CampaignAnalyticsResponse,
     CampaignAssignmentRequest,
     CampaignAssignmentResponse,
     CampaignCallSettingsRequest,
     CampaignCallSettingsResponse,
     CampaignContactCreateRequest,
+    CampaignContactImportResponse,
     CampaignContactResponse,
     CampaignContactUpdateRequest,
     CampaignCreateRequest,
     CampaignKnowledgeRequest,
     CampaignKnowledgeResponse,
+    CampaignLiveStatusResponse,
     CampaignOutboundRequest,
+    CampaignPhoneNumberRequest,
+    CampaignPhoneNumberResponse,
     CampaignResponse,
+    CampaignScheduleRequest,
     CampaignUpdateRequest,
+    LiveCallMonitorResponse,
     WorkforceAnalyticsResponse,
 )
 from app.modules.campaigns.service import CampaignService
@@ -38,6 +45,11 @@ async def list_tool_catalog(user: CurrentUser) -> list[dict]:
 @router.get("/analytics/workforce", response_model=WorkforceAnalyticsResponse)
 async def workforce_analytics(user: CurrentUser, db: DbSession) -> WorkforceAnalyticsResponse:
     return await CampaignService(db, user.tenant_id).workforce_analytics()
+
+
+@router.get("/live/calls", response_model=list[LiveCallMonitorResponse])
+async def live_calls(user: CurrentUser, db: DbSession) -> list[LiveCallMonitorResponse]:
+    return await CampaignService(db, user.tenant_id).live_calls()
 
 
 @router.get("/", response_model=PaginatedResponse)
@@ -76,17 +88,39 @@ async def delete_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -
 
 @router.post("/{campaign_id}/activate", response_model=CampaignResponse)
 async def activate_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
-    return await CampaignService(db, user.tenant_id).set_status(campaign_id, "active")
+    return await CampaignService(db, user.tenant_id).start_campaign(campaign_id)
+
+
+@router.post("/{campaign_id}/ready", response_model=CampaignResponse)
+async def ready_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
+    return await CampaignService(db, user.tenant_id).mark_ready(campaign_id)
+
+
+@router.post("/{campaign_id}/start", response_model=CampaignResponse)
+async def start_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
+    return await CampaignService(db, user.tenant_id).start_campaign(campaign_id)
 
 
 @router.post("/{campaign_id}/pause", response_model=CampaignResponse)
 async def pause_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
-    return await CampaignService(db, user.tenant_id).set_status(campaign_id, "paused")
+    return await CampaignService(db, user.tenant_id).pause_campaign(campaign_id)
+
+
+@router.post("/{campaign_id}/resume", response_model=CampaignResponse)
+async def resume_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
+    return await CampaignService(db, user.tenant_id).resume_campaign(campaign_id)
+
+
+@router.post("/{campaign_id}/schedule", response_model=CampaignResponse)
+async def schedule_campaign(
+    campaign_id: UUID, data: CampaignScheduleRequest, user: CurrentUser, db: DbSession
+) -> CampaignResponse:
+    return await CampaignService(db, user.tenant_id).schedule_campaign(campaign_id, data)
 
 
 @router.post("/{campaign_id}/archive", response_model=CampaignResponse)
 async def archive_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
-    return await CampaignService(db, user.tenant_id).set_status(campaign_id, "archived")
+    return await CampaignService(db, user.tenant_id).archive_campaign(campaign_id)
 
 
 @router.get("/{campaign_id}/agents", response_model=list[CampaignAssignmentResponse])
@@ -178,6 +212,30 @@ async def create_contact(
     return await CampaignService(db, user.tenant_id).create_contact(campaign_id, data)
 
 
+@router.post(
+    "/{campaign_id}/contacts/import",
+    response_model=CampaignContactImportResponse,
+)
+async def import_contacts(
+    campaign_id: UUID,
+    user: CurrentUser,
+    db: DbSession,
+    file: UploadFile = File(...),
+) -> CampaignContactImportResponse:
+    content = await file.read()
+    return await CampaignService(db, user.tenant_id).import_contacts(campaign_id, content)
+
+
+@router.post(
+    "/{campaign_id}/contacts/{contact_id}/retry",
+    response_model=CampaignContactResponse,
+)
+async def retry_contact(
+    campaign_id: UUID, contact_id: UUID, user: CurrentUser, db: DbSession
+) -> CampaignContactResponse:
+    return await CampaignService(db, user.tenant_id).retry_contact(campaign_id, contact_id)
+
+
 @router.put("/{campaign_id}/contacts/{contact_id}", response_model=CampaignContactResponse)
 async def update_contact(
     campaign_id: UUID,
@@ -223,3 +281,40 @@ async def campaign_analytics(
     campaign_id: UUID, user: CurrentUser, db: DbSession
 ) -> CampaignAnalyticsResponse:
     return await CampaignService(db, user.tenant_id).campaign_analytics(campaign_id)
+
+
+@router.get("/{campaign_id}/live", response_model=CampaignLiveStatusResponse)
+async def campaign_live(
+    campaign_id: UUID, user: CurrentUser, db: DbSession
+) -> CampaignLiveStatusResponse:
+    return await CampaignService(db, user.tenant_id).live_status(campaign_id)
+
+
+@router.get("/{campaign_id}/events")
+async def campaign_events(campaign_id: UUID, user: CurrentUser, db: DbSession) -> list[dict]:
+    return await CampaignService(db, user.tenant_id).list_events(campaign_id)
+
+
+@router.get("/{campaign_id}/phone-numbers", response_model=list[CampaignPhoneNumberResponse])
+async def list_phone_numbers(
+    campaign_id: UUID, user: CurrentUser, db: DbSession
+) -> list[CampaignPhoneNumberResponse]:
+    return await CampaignService(db, user.tenant_id).list_phone_numbers(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/phone-numbers",
+    response_model=CampaignPhoneNumberResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_phone_number(
+    campaign_id: UUID, data: CampaignPhoneNumberRequest, user: CurrentUser, db: DbSession
+) -> CampaignPhoneNumberResponse:
+    return await CampaignService(db, user.tenant_id).add_phone_number(campaign_id, data)
+
+
+@router.delete("/{campaign_id}/phone-numbers/{phone_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_phone_number(
+    campaign_id: UUID, phone_id: UUID, user: CurrentUser, db: DbSession
+) -> None:
+    await CampaignService(db, user.tenant_id).remove_phone_number(campaign_id, phone_id)

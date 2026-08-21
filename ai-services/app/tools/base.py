@@ -103,6 +103,7 @@ def build_default_registry() -> ToolRegistry:
     from app.tools.builtin import (
         AccountLookupTool,
         AppointmentLookupTool,
+        AppointmentBookTool,
         CheckOperatingHoursTool,
         CreateSupportRequestTool,
         CRMAddNoteTool,
@@ -123,6 +124,7 @@ def build_default_registry() -> ToolRegistry:
         TransferCallTool,
         ExceptionalFallbackTool,
         AppointmentLookupTool,
+        AppointmentBookTool,
         OrderLookupTool,
         CRMLookupTool,
         CRMCreateContactTool,
