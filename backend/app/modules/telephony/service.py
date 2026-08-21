@@ -276,6 +276,21 @@ class TelephonyService:
         to_number = params.get("To", "")
         from_number = params.get("From", "")
         agent = await self._telephony_repo.find_agent_by_phone(to_number)
+        campaign_id = None
+        from app.models import Campaign
+        from app.repositories.campaign import CampaignCallSettingsRepository, CampaignRepository
+
+        settings_repo = CampaignCallSettingsRepository(self._db)
+        campaign_settings = await settings_repo.find_by_phone(to_number)
+        if campaign_settings is not None:
+            campaign = await CampaignRepository(self._db, campaign_settings.tenant_id).get_by_id(
+                campaign_settings.campaign_id
+            )
+            if campaign is not None and campaign.status == "active":
+                campaign_id = campaign.id
+                if agent is None and campaign.agent_id is not None:
+                    agent_repo = AgentRepository(self._db, campaign.tenant_id)
+                    agent = await agent_repo.get_by_id(campaign.agent_id)
         if agent is None:
             logger.warning("Inbound call to unconfigured number %s", to_number)
             return (
@@ -300,6 +315,7 @@ class TelephonyService:
             provider="twilio",
             provider_call_id=provider_call_id or None,
             ringing_at=now,
+            campaign_id=campaign_id,
         )
         self._db.add(call)
         await self._db.flush()
@@ -315,6 +331,7 @@ class TelephonyService:
                 "direction": "inbound",
                 "agent_id": str(call.agent_id),
                 "phone_number": from_number,
+                "campaign_id": str(campaign_id) if campaign_id else None,
             },
             dedup_key=f"voice-created:{provider_call_id}" if provider_call_id else None,
         )
@@ -330,6 +347,14 @@ class TelephonyService:
             media_stream_url=media_url,
         )
         await self._transition_call(call, "in_progress", event_type="call.started")
+        if campaign_id:
+            await emit_call_event(
+                self._db,
+                tenant_id=call.tenant_id,
+                call_id=call.id,
+                event_type="campaign.call.connected",
+                payload={"campaign_id": str(campaign_id), "agent_id": str(call.agent_id)},
+            )
         return self._telephony.build_inbound_connect_twiml(context)
 
     async def handle_status_webhook(

@@ -19,12 +19,20 @@ export const ROUTES = {
   INTEGRATIONS: "/integrations",
   KNOWLEDGE: "/knowledge",
   VOICE: "/voice",
+  CAMPAIGNS: "/campaigns",
+  CAMPAIGN_NEW: "/campaigns/new",
+  CAMPAIGN_DETAIL: (id: string) => `/campaigns/${id}`,
+  PRACTICE: "/practice",
+  WORKFORCE: "/workforce",
   SETTINGS: "/settings",
 } as const;
 
 export const NAV_ITEMS = [
   { label: "Dashboard", href: ROUTES.DASHBOARD, icon: "LayoutDashboard" },
+  { label: "Campaigns", href: ROUTES.CAMPAIGNS, icon: "Megaphone" },
   { label: "Agents", href: ROUTES.AGENTS, icon: "Bot" },
+  { label: "Practice Lab", href: ROUTES.PRACTICE, icon: "FlaskConical" },
+  { label: "AI Workforce", href: ROUTES.WORKFORCE, icon: "Gauge" },
   { label: "Calls", href: ROUTES.CALLS, icon: "Phone" },
   { label: "Knowledge", href: ROUTES.KNOWLEDGE, icon: "BookOpen" },
   { label: "Voice Lab", href: ROUTES.VOICE, icon: "Mic" },

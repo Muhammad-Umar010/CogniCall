@@ -38,6 +38,13 @@ async def intelligence_analytics(
     return await AnalyticsService(db, user.tenant_id).get_intelligence_analytics(period)
 
 
+@router.get("/workforce")
+async def workforce_analytics(user: CurrentUser, db: DbSession) -> dict:
+    from app.modules.campaigns.service import CampaignService
+
+    return (await CampaignService(db, user.tenant_id).workforce_analytics()).model_dump()
+
+
 @router.get("/export")
 async def export_analytics(
     user: CurrentUser,

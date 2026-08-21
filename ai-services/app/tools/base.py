@@ -62,8 +62,11 @@ class ToolRegistry:
     def list_tools(self) -> list[Tool]:
         return list(self._tools.values())
 
-    def openai_tools(self) -> list[dict[str, Any]]:
-        return [tool.to_openai_tool() for tool in self._tools.values()]
+    def openai_tools(self, allowed: set[str] | None = None) -> list[dict[str, Any]]:
+        tools = self._tools.values()
+        if allowed is not None:
+            tools = [tool for tool in tools if tool.name in allowed]
+        return [tool.to_openai_tool() for tool in tools]
 
     async def execute(
         self,
@@ -100,8 +103,16 @@ def build_default_registry() -> ToolRegistry:
     from app.tools.builtin import (
         AccountLookupTool,
         AppointmentLookupTool,
+        CheckOperatingHoursTool,
+        CreateSupportRequestTool,
+        CRMAddNoteTool,
+        CRMCreateContactTool,
         CRMLookupTool,
         CustomerLookupTool,
+        ExceptionalFallbackTool,
+        HttpBusinessActionTool,
+        OrderLookupTool,
+        RecordCallOutcomeTool,
         TransferCallTool,
     )
     from app.tools.knowledge import KnowledgeSearchTool
@@ -110,8 +121,16 @@ def build_default_registry() -> ToolRegistry:
     registry.register(KnowledgeSearchTool())
     for tool_cls in (
         TransferCallTool,
+        ExceptionalFallbackTool,
         AppointmentLookupTool,
+        OrderLookupTool,
         CRMLookupTool,
+        CRMCreateContactTool,
+        CRMAddNoteTool,
+        RecordCallOutcomeTool,
+        CreateSupportRequestTool,
+        CheckOperatingHoursTool,
+        HttpBusinessActionTool,
         CustomerLookupTool,
         AccountLookupTool,
     ):

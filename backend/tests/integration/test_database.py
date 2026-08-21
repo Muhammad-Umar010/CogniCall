@@ -22,8 +22,17 @@ EXPECTED_TABLES = {
     "subscription_events",
     "crm_integrations",
     "crm_contact_links",
-    "crm_sync_jobs",
-}
+        "crm_sync_jobs",
+        "campaigns",
+        "campaign_agent_assignments",
+        "campaign_knowledge_links",
+        "campaign_call_settings",
+        "campaign_contacts",
+        "agent_tools",
+        "agent_action_logs",
+        "agent_practice_sessions",
+        "agent_evaluations",
+    }
 
 EXPECTED_INDEXES = {
     "ix_users_tenant_id",
@@ -36,6 +45,9 @@ EXPECTED_INDEXES = {
     "ix_crm_integrations_tenant_id",
     "ix_crm_contact_links_tenant_phone",
     "ix_crm_sync_jobs_tenant_call",
+    "ix_campaigns_tenant_id",
+    "ix_campaign_contacts_tenant_campaign",
+    "ix_agent_tools_tenant_agent",
 }
 
 EXPECTED_CONSTRAINTS = {
@@ -43,6 +55,11 @@ EXPECTED_CONSTRAINTS = {
     "uq_subscription_events_provider_event_id",
     "uq_crm_integrations_tenant_provider",
     "uq_crm_sync_jobs_tenant_call_integration",
+    "uq_campaigns_tenant_name",
+    "uq_campaign_agent_assignment",
+    "uq_campaign_knowledge_document",
+    "uq_campaign_contacts_phone",
+    "uq_agent_tools_agent_tool",
 }
 
 
@@ -75,7 +92,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "010_crm_integrations_phase11"
+    assert version == "011_workforce_campaigns_phase13"
 
 
 def test_database_schema_and_migrations():

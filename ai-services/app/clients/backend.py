@@ -39,3 +39,35 @@ class BackendClient:
         if response.status_code >= 400:
             raise ValidationError(f"Agent verification error: HTTP {response.status_code}")
         return response.json()
+
+    async def execute_tool(
+        self,
+        *,
+        tenant_id: str,
+        tool_id: str,
+        arguments: dict[str, Any],
+        agent_id: str | None = None,
+        campaign_id: str | None = None,
+        call_id: str | None = None,
+        practice_session_id: str | None = None,
+        is_practice: bool = False,
+    ) -> dict[str, Any]:
+        url = f"{self._base_url}/api/v1/internal/tools/execute"
+        payload = {
+            "tenant_id": tenant_id,
+            "agent_id": agent_id,
+            "campaign_id": campaign_id,
+            "call_id": call_id,
+            "practice_session_id": practice_session_id,
+            "is_practice": is_practice,
+            "tool_id": tool_id,
+            "arguments": arguments,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.post(url, json=payload, headers=self._headers())
+        except httpx.HTTPError as exc:
+            raise ValidationError(f"Tool execution failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ValidationError(f"Tool execution error: HTTP {response.status_code}")
+        return response.json()

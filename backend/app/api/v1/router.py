@@ -17,6 +17,9 @@ from app.modules.handoff.router import router as handoff_router
 from app.modules.calls.internal_router import router as calls_internal_router
 from app.modules.knowledge.router import router as internal_router
 from app.modules.telephony.router import router as telephony_router
+from app.modules.campaigns.router import router as campaigns_router
+from app.modules.campaigns.practice_router import router as practice_router
+from app.modules.campaigns.internal_router import router as campaigns_internal_router
 
 api_v1_router = APIRouter()
 
@@ -34,4 +37,7 @@ api_v1_router.include_router(internal_router, prefix="/internal", tags=["Interna
 api_v1_router.include_router(calls_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(telephony_router, prefix="/telephony", tags=["Telephony"])
 api_v1_router.include_router(handoff_router, prefix="/handoff", tags=["Handoff"])
+api_v1_router.include_router(campaigns_router, prefix="/campaigns", tags=["Campaigns"])
+api_v1_router.include_router(practice_router, prefix="/practice", tags=["Practice Lab"])
+api_v1_router.include_router(campaigns_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(websocket_router, prefix="/ws", tags=["WebSocket"])

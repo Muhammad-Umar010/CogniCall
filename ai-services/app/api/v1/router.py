@@ -14,6 +14,7 @@ from app.schemas.requests import (
     ChatResponse,
     EmbedRequest,
     EmbedResponse,
+    PracticeEvaluateRequest,
     ProviderStatusResponse,
     SynthesizeRequest,
     TranscribeRequest,
@@ -89,6 +90,16 @@ async def embed_texts(request: EmbedRequest) -> EmbedResponse:
     vectors, model = await service.embed_texts(request.texts)
     dimensions = len(vectors[0]) if vectors else 0
     return EmbedResponse(embeddings=vectors, model=model, dimensions=dimensions)
+
+
+@router.post("/practice/evaluate")
+async def evaluate_practice(request: PracticeEvaluateRequest) -> dict:
+    from app.services.evaluation import PracticeEvaluationService
+
+    return await PracticeEvaluationService().evaluate(
+        transcript=request.transcript,
+        agent_id=request.agent_id,
+    )
 
 
 @router.post("/voice-agent/session", response_model=VoiceSessionResponse)

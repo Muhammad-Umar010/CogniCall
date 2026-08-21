@@ -67,6 +67,12 @@ class AIService:
             model=request.model,
             temperature=request.temperature,
             enable_tools=request.enable_tools,
+            authorized_tools=request.authorized_tools,
+            knowledge_document_ids=request.knowledge_document_ids,
+            campaign_id=request.campaign_id,
+            fallback_enabled=request.fallback_enabled,
+            is_practice=request.is_practice,
+            practice_session_id=request.practice_session_id,
         )
         return AgentExecuteResponse(**result)
 

@@ -193,6 +193,11 @@ async def internal_finalize_call(
         if call.started_at:
             call.duration_seconds = max(0, int((now - call.started_at).total_seconds()))
 
+    if call.status == "completed" and not call.is_practice and not call.resolution_outcome:
+        call.resolution_outcome = "unresolved"
+    if call.status == "failed" and not call.resolution_outcome:
+        call.resolution_outcome = "technical_failure"
+
     await db.flush()
 
     await emit_call_event(
@@ -204,8 +209,27 @@ async def internal_finalize_call(
             "status": call.status,
             "duration_seconds": call.duration_seconds,
             "failure_reason": call.failure_reason,
+            "resolution_outcome": call.resolution_outcome,
+            "campaign_id": str(call.campaign_id) if call.campaign_id else None,
         },
     )
+    if call.campaign_id and call.status in TERMINAL_STATUSES:
+        resolved_event = (
+            "campaign.call.resolved"
+            if call.resolution_outcome == "autonomously_resolved"
+            else "campaign.call.failed"
+        )
+        await emit_call_event(
+            db,
+            tenant_id=body.tenant_id,
+            call_id=call_id,
+            event_type=resolved_event,
+            payload={
+                "campaign_id": str(call.campaign_id),
+                "resolution_outcome": call.resolution_outcome,
+                "status": call.status,
+            },
+        )
 
     await db.commit()
 

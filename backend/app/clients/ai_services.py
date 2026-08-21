@@ -78,6 +78,42 @@ class AIServicesClient:
             response.raise_for_status()
             return response.json()
 
+    async def execute_agent(self, **payload) -> dict:
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{self._base_url}/api/v1/agent/execute",
+                    json=payload,
+                    headers=self._headers(),
+                )
+        except httpx.HTTPError as exc:
+            raise AIServicesConfigurationError(f"AI services unavailable: {exc}") from exc
+        if response.status_code == 503:
+            detail = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+            raise AIServicesConfigurationError(
+                detail.get("message") or detail.get("detail") or "AI services not configured"
+            )
+        response.raise_for_status()
+        return response.json()
+
+    async def evaluate_practice(self, **payload) -> dict:
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{self._base_url}/api/v1/practice/evaluate",
+                    json=payload,
+                    headers=self._headers(),
+                )
+        except httpx.HTTPError as exc:
+            raise AIServicesConfigurationError(f"AI services unavailable: {exc}") from exc
+        if response.status_code == 503:
+            detail = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+            raise AIServicesConfigurationError(
+                detail.get("message") or detail.get("detail") or "Evaluation provider not configured"
+            )
+        response.raise_for_status()
+        return response.json()
+
 
 class AIServicesConfigurationError(Exception):
     """AI services provider credentials or configuration missing."""

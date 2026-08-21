@@ -42,8 +42,19 @@ class AgentService:
             system_prompt=data.system_prompt,
             status="draft",
             is_active=False,
+            display_name=data.display_name,
+            language=data.language or "en",
+            personality=data.personality,
+            greeting=data.greeting,
+            closing_behavior=data.closing_behavior,
+            conversation_style=data.conversation_style,
+            business_rules=data.business_rules,
+            operating_config=data.operating_config,
         )
         created = await self._repo.create(agent)
+        from app.modules.campaigns.service import CampaignService
+
+        await CampaignService(self._db, self._tenant_id)._ensure_default_tools(created.id)
         return self._to_response(created)
 
     async def get_agent(self, agent_id: UUID) -> AgentResponse:
@@ -99,3 +110,16 @@ class AgentService:
             "telephony_status": telephony_status,
             "telephony_provider": telephony.provider_name,
         }
+
+    async def set_active(self, agent_id: UUID, is_active: bool) -> AgentResponse:
+        agent = await self._repo.get_by_id(agent_id)
+        if agent is None:
+            raise NotFoundError("Agent", str(agent_id))
+        agent.is_active = is_active
+        if is_active and agent.status == "draft":
+            agent.status = "active"
+        if not is_active and agent.status == "active":
+            agent.status = "paused"
+        await self._db.flush()
+        await self._db.refresh(agent)
+        return self._to_response(agent)

@@ -7,7 +7,10 @@ import {
   BookOpen,
   Bot,
   CreditCard,
+  FlaskConical,
+  Gauge,
   LayoutDashboard,
+  Megaphone,
   Mic,
   Phone,
   Plug,
@@ -18,7 +21,10 @@ import { NAV_ITEMS } from "@/lib/constants";
 
 const ICONS = {
   LayoutDashboard,
+  Megaphone,
   Bot,
+  FlaskConical,
+  Gauge,
   Phone,
   BookOpen,
   BarChart3,

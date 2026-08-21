@@ -57,6 +57,14 @@ class Agent(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(50), default="draft")
     is_active: Mapped[bool] = mapped_column(Boolean, default=False)
     phone_number: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(255))
+    language: Mapped[str] = mapped_column(String(20), default="en")
+    personality: Mapped[str | None] = mapped_column(Text)
+    greeting: Mapped[str | None] = mapped_column(Text)
+    closing_behavior: Mapped[str | None] = mapped_column(Text)
+    conversation_style: Mapped[str | None] = mapped_column(String(50))
+    business_rules: Mapped[dict | None] = mapped_column(JSONB)
+    operating_config: Mapped[dict | None] = mapped_column(JSONB)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="agents")
 
@@ -88,6 +96,12 @@ class Call(Base, TimestampMixin):
     recording_duration_seconds: Mapped[int | None] = mapped_column()
     conversation_id: Mapped[str | None] = mapped_column(String(100))
     call_metadata: Mapped[dict | None] = mapped_column(JSONB)
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaign_contacts.id", ondelete="SET NULL")
+    )
+    resolution_outcome: Mapped[str | None] = mapped_column(String(50))
+    is_practice: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     transcript_segments: Mapped[list["CallTranscriptSegment"]] = relationship(
         back_populates="call",
@@ -265,7 +279,16 @@ class DocumentChunk(Base):
 
 # Re-export enterprise models for Alembic and imports
 from app.models.enterprise import (  # noqa: E402
+    AgentActionLog,
+    AgentEvaluation,
+    AgentPracticeSession,
+    AgentTool,
     AuditLog,
+    Campaign,
+    CampaignAgentAssignment,
+    CampaignCallSettings,
+    CampaignContact,
+    CampaignKnowledgeLink,
     CrmContactLink,
     CrmIntegration,
     CrmSyncJob,
@@ -296,4 +319,13 @@ __all__ = [
     "Integration",
     "AuditLog",
     "HandoffQueueItem",
+    "Campaign",
+    "CampaignAgentAssignment",
+    "CampaignKnowledgeLink",
+    "CampaignCallSettings",
+    "CampaignContact",
+    "AgentTool",
+    "AgentActionLog",
+    "AgentPracticeSession",
+    "AgentEvaluation",
 ]

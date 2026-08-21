@@ -19,8 +19,8 @@ async def test_default_registry_has_tools():
 async def test_tool_execution_returns_honest_message():
     registry = build_default_registry()
     result = await registry.execute("transfer_call", {"reason": "escalation"}, "call-1")
-    assert result.success is True
-    assert "external integration" in result.output.lower()
+    assert result.success is False
+    assert "tenant" in (result.error or result.output or "").lower()
 
 
 @pytest.mark.asyncio

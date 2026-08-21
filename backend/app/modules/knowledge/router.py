@@ -64,13 +64,7 @@ async def internal_verify_agent(
     agent = await repo.get_by_id(agent_id)
     if agent is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found")
-    return {
-        "agent_id": str(agent.id),
-        "tenant_id": str(agent.tenant_id),
-        "name": agent.name,
-        "voice_id": agent.voice_id,
-        "system_prompt": agent.system_prompt or "",
-        "phone_number": agent.phone_number,
-        "is_active": agent.is_active,
-        "status": agent.status,
-    }
+    from app.modules.campaigns.tools import build_agent_runtime
+
+    runtime = await build_agent_runtime(db, tenant_id=tenant_id, agent_id=agent_id)
+    return runtime

@@ -20,6 +20,12 @@ class ConversationMetadata:
     system_prompt: str = ""
     voice_id: str | None = None
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    campaign_id: str | None = None
+    authorized_tools: list[str] | None = None
+    knowledge_document_ids: list[str] | None = None
+    fallback_enabled: bool = False
+    is_practice: bool = False
+    practice_session_id: str | None = None
 
 
 class ConversationStore:
@@ -39,6 +45,12 @@ class ConversationStore:
         tenant_id: str | None = None,
         system_prompt: str = "",
         voice_id: str | None = None,
+        campaign_id: str | None = None,
+        authorized_tools: list[str] | None = None,
+        knowledge_document_ids: list[str] | None = None,
+        fallback_enabled: bool = False,
+        is_practice: bool = False,
+        practice_session_id: str | None = None,
     ) -> ConversationMetadata:
         conversation_id = str(uuid.uuid4())
         meta = ConversationMetadata(
@@ -48,6 +60,12 @@ class ConversationStore:
             tenant_id=tenant_id,
             system_prompt=system_prompt,
             voice_id=voice_id,
+            campaign_id=campaign_id,
+            authorized_tools=authorized_tools,
+            knowledge_document_ids=knowledge_document_ids,
+            fallback_enabled=fallback_enabled,
+            is_practice=is_practice,
+            practice_session_id=practice_session_id,
         )
         redis = await get_redis()
         await redis.set(
@@ -68,7 +86,10 @@ class ConversationStore:
         if not raw:
             raise ConversationNotFoundError(conversation_id)
         data = json.loads(raw)
-        return ConversationMetadata(**data)
+        from dataclasses import fields as dc_fields
+
+        names = {item.name for item in dc_fields(ConversationMetadata)}
+        return ConversationMetadata(**{key: value for key, value in data.items() if key in names})
 
     async def get_messages(self, conversation_id: str) -> list[LLMMessage]:
         redis = await get_redis()

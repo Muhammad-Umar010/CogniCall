@@ -7,9 +7,17 @@ from fastapi import APIRouter, Query, status
 from app.api.deps import CurrentUser, DbSession
 from app.modules.agents.schemas import AgentCreateRequest, AgentDeployRequest, AgentResponse, AgentUpdateRequest
 from app.modules.agents.service import AgentService
+from app.modules.campaigns.catalog import catalog_public
+from app.modules.campaigns.schemas import AgentToolUpdateRequest
+from app.modules.campaigns.service import CampaignService
 from app.schemas.common import PaginatedResponse
 
 router = APIRouter()
+
+
+@router.get("/tools/catalog")
+async def list_tool_catalog(user: CurrentUser) -> list[dict]:
+    return catalog_public()
 
 
 @router.get("/", response_model=PaginatedResponse)
@@ -52,3 +60,31 @@ async def deploy_agent(
     data: AgentDeployRequest | None = None,
 ) -> dict:
     return await AgentService(db, user.tenant_id).deploy_agent(agent_id, data)
+
+
+@router.post("/{agent_id}/activate", response_model=AgentResponse)
+async def activate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
+    return await AgentService(db, user.tenant_id).set_active(agent_id, True)
+
+
+@router.post("/{agent_id}/deactivate", response_model=AgentResponse)
+async def deactivate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
+    return await AgentService(db, user.tenant_id).set_active(agent_id, False)
+
+
+@router.get("/{agent_id}/tools")
+async def list_agent_tools(agent_id: UUID, user: CurrentUser, db: DbSession) -> list[dict]:
+    return await CampaignService(db, user.tenant_id).list_agent_tools(agent_id)
+
+
+@router.put("/{agent_id}/tools/{tool_id}")
+async def update_agent_tool(
+    agent_id: UUID,
+    tool_id: str,
+    data: AgentToolUpdateRequest,
+    user: CurrentUser,
+    db: DbSession,
+) -> dict:
+    return await CampaignService(db, user.tenant_id).set_agent_tool(
+        agent_id, tool_id, data.enabled, data.configuration
+    )

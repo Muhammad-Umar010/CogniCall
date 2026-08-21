@@ -64,6 +64,10 @@ class RealtimeVoiceEngine:
         self._call_id: str | None = None
         self._voice_id: str | None = None
         self._enable_tools = False
+        self._authorized_tools: list[str] | None = None
+        self._knowledge_document_ids: list[str] | None = None
+        self._campaign_id: str | None = None
+        self._fallback_enabled = False
         self._content_type = "audio/webm"
         self._tts_output_format: str | None = None
         self._use_live_stt = False
@@ -119,6 +123,10 @@ class RealtimeVoiceEngine:
         self._call_id = payload.call_id
         self._voice_id = payload.voice_id or agent_info.get("voice_id")
         self._enable_tools = payload.enable_tools
+        self._authorized_tools = agent_info.get("authorized_tools")
+        self._knowledge_document_ids = agent_info.get("knowledge_document_ids")
+        self._campaign_id = agent_info.get("campaign_id")
+        self._fallback_enabled = bool(agent_info.get("fallback_enabled"))
         self._content_type = payload.content_type
         self._tts_output_format = payload.tts_output_format
         system_prompt = payload.system_prompt or agent_info.get("system_prompt") or ""
@@ -129,6 +137,10 @@ class RealtimeVoiceEngine:
             tenant_id=self._tenant_id,
             system_prompt=system_prompt,
             voice_id=self._voice_id,
+            campaign_id=self._campaign_id,
+            authorized_tools=self._authorized_tools,
+            knowledge_document_ids=self._knowledge_document_ids,
+            fallback_enabled=self._fallback_enabled,
         )
         self._conversation_id = meta.conversation_id
         self._session_id = str(uuid.uuid4())
@@ -360,6 +372,10 @@ class RealtimeVoiceEngine:
                 tenant_id=self._tenant_id,
                 enable_tools=self._enable_tools,
                 voice_id=self._voice_id,
+                authorized_tools=self._authorized_tools,
+                knowledge_document_ids=self._knowledge_document_ids,
+                campaign_id=self._campaign_id,
+                fallback_enabled=self._fallback_enabled,
             ):
                 if self._tts_cancel.is_set():
                     break

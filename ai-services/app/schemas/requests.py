@@ -49,6 +49,12 @@ class AgentExecuteRequest(BaseModel):
     model: str | None = None
     temperature: float | None = Field(default=None, ge=0, le=2)
     enable_tools: bool = False
+    authorized_tools: list[str] | None = None
+    knowledge_document_ids: list[str] | None = None
+    campaign_id: str | None = None
+    fallback_enabled: bool = False
+    is_practice: bool = False
+    practice_session_id: str | None = None
 
 
 class AgentExecuteResponse(BaseModel):
@@ -94,3 +100,9 @@ class EmbedResponse(BaseModel):
     embeddings: list[list[float]]
     model: str
     dimensions: int
+
+
+class PracticeEvaluateRequest(BaseModel):
+    transcript: list[dict] = Field(min_length=1)
+    agent_id: str | None = None
+    tenant_id: str | None = None

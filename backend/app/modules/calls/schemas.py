@@ -12,6 +12,8 @@ class OutboundCallRequest(BaseModel):
     agent_id: UUID
     phone_number: str = Field(min_length=10, max_length=20)
     metadata: dict | None = None
+    campaign_id: UUID | None = None
+    contact_id: UUID | None = None
 
 
 class CallResponse(TimestampSchema):
@@ -37,6 +39,10 @@ class CallResponse(TimestampSchema):
     ringing_at: datetime | None = None
     started_at: datetime | None = None
     ended_at: datetime | None = None
+    campaign_id: UUID | None = None
+    contact_id: UUID | None = None
+    resolution_outcome: str | None = None
+    is_practice: bool = False
 
 
 class TranscriptSegmentResponse(BaseModel):

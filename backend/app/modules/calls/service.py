@@ -63,11 +63,18 @@ class CallService:
                 status="failed",
                 phone_number=data.phone_number,
                 failure_reason=exc.message,
+                campaign_id=data.campaign_id,
+                contact_id=data.contact_id,
                 call_metadata={"configuration_required": True, **(data.metadata or {})},
             )
             created = await self._repo.create(call)
             return self._to_response(created)
 
+        if data.campaign_id or data.contact_id:
+            call.campaign_id = data.campaign_id
+            call.contact_id = data.contact_id
+            await self._db.flush()
+            await self._db.refresh(call)
         return self._to_response(call)
 
     async def get_call(self, call_id: UUID) -> CallResponse:
