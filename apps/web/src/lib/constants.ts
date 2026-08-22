@@ -29,6 +29,9 @@ export const ROUTES = {
   MONITORING: "/monitoring",
   OPERATIONS: "/operations",
   OPTIMIZATION: "/optimization",
+  KNOWLEDGE_INTELLIGENCE: "/knowledge/intelligence",
+  ANALYTICS_COSTS: "/analytics/costs",
+  AGENT_VERSIONS: (id: string) => `/agents/${id}/versions`,
   SETTINGS: "/settings",
 } as const;
 
@@ -43,6 +46,8 @@ export const NAV_ITEMS = [
   { label: "Operations", href: ROUTES.OPERATIONS, icon: "Activity" },
   { label: "Optimization", href: ROUTES.OPTIMIZATION, icon: "Sparkles" },
   { label: "Knowledge", href: ROUTES.KNOWLEDGE, icon: "BookOpen" },
+  { label: "Knowledge IQ", href: ROUTES.KNOWLEDGE_INTELLIGENCE, icon: "BookOpen" },
+  { label: "Cost Analytics", href: ROUTES.ANALYTICS_COSTS, icon: "BarChart3" },
   { label: "Voice Lab", href: ROUTES.VOICE, icon: "Mic" },
   { label: "Analytics", href: ROUTES.ANALYTICS, icon: "BarChart3" },
   { label: "Integrations", href: ROUTES.INTEGRATIONS, icon: "Plug" },

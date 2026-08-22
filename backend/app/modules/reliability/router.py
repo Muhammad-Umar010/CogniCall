@@ -75,13 +75,17 @@ async def list_reliability_events(
 async def list_agent_versions(agent_id: UUID, user: CurrentUser, db: DbSession) -> list:
     rows = await ReliabilityService(db, user.tenant_id).list_agent_versions(agent_id)
     return [
-        AgentVersionResponse(
+            AgentVersionResponse(
             id=row.id,
             agent_id=row.agent_id,
             version_number=row.version_number,
             config_hash=row.config_hash,
             snapshot=row.snapshot,
             published_at=row.published_at,
+            status=getattr(row, "status", None),
+            creation_reason=getattr(row, "creation_reason", None),
+            deployed_at=getattr(row, "deployed_at", None),
+            rolled_back_at=getattr(row, "rolled_back_at", None),
         )
         for row in rows
     ]

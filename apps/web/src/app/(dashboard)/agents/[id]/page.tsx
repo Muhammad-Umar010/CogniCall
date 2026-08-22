@@ -76,6 +76,9 @@ export default function AgentDetailPage() {
               <Button variant="outline" asChild>
                 <Link href={ROUTES.AGENT_PERFORMANCE(id)}>Performance</Link>
               </Button>
+              <Button variant="outline" asChild>
+                <Link href={ROUTES.AGENT_VERSIONS(id)}>Versions</Link>
+              </Button>
               <Button
                 variant="outline"
                 onClick={async () => {

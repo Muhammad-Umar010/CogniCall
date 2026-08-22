@@ -34,6 +34,7 @@ from app.models import (
 from app.modules.calls.state_machine import TERMINAL_STATUSES
 from app.modules.reliability.circuit import CircuitBreakerLogic
 from app.modules.reliability.optimizer import apply_safe_change, build_recommendations
+from app.modules.autonomy.safety import classify_change
 from app.modules.reliability.scoring import compute_performance_score
 
 _process_circuits = CircuitBreakerLogic()
@@ -377,7 +378,7 @@ class ReliabilityService:
             "knowledge_gaps": len(gaps),
             "tool_success_rate": None,
         }
-        return {
+        overview = {
             "generated_at": now,
             "system": system,
             "voice": voice,
@@ -385,6 +386,18 @@ class ReliabilityService:
             "reliability": reliability,
             "ai": ai,
         }
+        try:
+            from app.modules.autonomy.service import AutonomyService
+
+            intelligence = await AutonomyService(self._db, self._tenant_id).intelligence_overview()
+            overview.update(intelligence)
+        except Exception:
+            overview["workforce"] = None
+            overview["quality"] = None
+            overview["problems"] = None
+            overview["optimization"] = None
+            overview["cost"] = None
+        return overview
 
     async def list_agent_versions(self, agent_id: UUID) -> list[AgentVersion]:
         agent = await self._db.get(Agent, agent_id)
@@ -405,6 +418,8 @@ class ReliabilityService:
             version_number=next_number,
             config_hash=snapshot_hash(snapshot),
             snapshot=snapshot,
+            status="published",
+            creation_reason="manual_publish",
         )
         self._db.add(version)
         agent.current_version = next_number
@@ -577,6 +592,7 @@ class ReliabilityService:
                 current_concurrency=campaign.max_concurrent_calls,
             )
             for rec in recs:
+                safety = classify_change(rec.get("proposed_change"))
                 row = OptimizationRecommendation(
                     tenant_id=self._tenant_id,
                     campaign_id=campaign.id,
@@ -588,6 +604,9 @@ class ReliabilityService:
                     expected_impact=rec.get("expected_impact"),
                     confidence=rec.get("confidence") or 0.5,
                     status="pending",
+                    current_configuration=rec.get("current_configuration"),
+                    safety_class=safety["safety_class"],
+                    safety_result=safety,
                 )
                 self._db.add(row)
                 created.append(row)
@@ -641,7 +660,11 @@ class ReliabilityService:
         elif automatic:
             raise ForbiddenError("This recommendation cannot be auto-applied")
         else:
-            raise ForbiddenError("Only bounded concurrency changes can be applied through this API")
+            from app.modules.autonomy.service import AutonomyService
+
+            return await AutonomyService(self._db, self._tenant_id).apply_recommendation(
+                recommendation_id, automatic=False
+            )
         row.status = "applied"
         row.auto_applied = automatic
         row.applied_at = datetime.now(UTC)

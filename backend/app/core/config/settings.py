@@ -123,6 +123,12 @@ class Settings(BaseSettings):
     CAMPAIGN_QUEUE_ENABLED: bool = True
     CAMPAIGN_QUEUE_INTERVAL_SECONDS: int = 5
 
+    # Cost intelligence (optional). Empty values keep estimates labeled, never "actual".
+    COST_LLM_PER_1K_TOKENS_USD: float | None = None
+    COST_STT_PER_MINUTE_USD: float | None = None
+    COST_TTS_PER_1K_CHARS_USD: float | None = None
+    COST_TELEPHONY_PER_MINUTE_USD: float | None = None
+
     @field_validator("ALLOWED_DOCUMENT_TYPES", mode="before")
     @classmethod
     def parse_allowed_document_types(cls, v: str | list[str]) -> list[str]:

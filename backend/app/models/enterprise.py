@@ -561,6 +561,17 @@ class AgentVersion(Base):
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    status: Mapped[str] = mapped_column(String(30), default="published", nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    creation_reason: Mapped[str | None] = mapped_column(Text)
+    deployed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rolled_back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    parent_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_versions.id", ondelete="SET NULL")
+    )
+    previous_stable_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_versions.id", ondelete="SET NULL")
+    )
 
 
 class AgentPerformanceScore(Base):
@@ -598,6 +609,14 @@ class OptimizationRecommendation(Base):
     auto_applied: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    current_configuration: Mapped[dict | None] = mapped_column(JSONB)
+    safety_class: Mapped[str | None] = mapped_column(String(40))
+    safety_result: Mapped[dict | None] = mapped_column(JSONB)
+    rollback_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_versions.id", ondelete="SET NULL")
+    )
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejected_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class KnowledgeGap(Base):
@@ -615,5 +634,113 @@ class KnowledgeGap(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    knowledge_source: Mapped[str | None] = mapped_column(String(255))
+    question_pattern: Mapped[str | None] = mapped_column(String(255))
+    confidence: Mapped[float | None] = mapped_column()
+    suggested_action: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), default="open", nullable=False)
+    source_evidence: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class CallQualityRecord(Base):
+    __tablename__ = "call_quality_records"
+    __table_args__ = (UniqueConstraint("call_id", name="uq_call_quality_records_call"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"))
+    quality_score: Mapped[float | None] = mapped_column()
+    resolution_score: Mapped[float | None] = mapped_column()
+    accuracy_score: Mapped[float | None] = mapped_column()
+    compliance_score: Mapped[float | None] = mapped_column()
+    efficiency_score: Mapped[float | None] = mapped_column()
+    sentiment_score: Mapped[float | None] = mapped_column()
+    customer_sentiment: Mapped[str | None] = mapped_column(String(20))
+    agent_sentiment: Mapped[str | None] = mapped_column(String(20))
+    hallucination_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    guardrail_violation: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    tool_accuracy: Mapped[float | None] = mapped_column()
+    knowledge_accuracy: Mapped[float | None] = mapped_column()
+    failure_category: Mapped[str | None] = mapped_column(String(80))
+    analysis_version: Mapped[str] = mapped_column(String(50), default="quality-v1", nullable=False)
+    components: Mapped[dict | None] = mapped_column(JSONB)
+    evidence: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OptimizationExperiment(Base):
+    __tablename__ = "optimization_experiments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"))
+    control_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    variant_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    traffic_allocation: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sample_size: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metrics: Mapped[dict | None] = mapped_column(JSONB)
+    winner: Mapped[str | None] = mapped_column(String(40))
+    confidence: Mapped[float | None] = mapped_column()
+    status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
+    safety_result: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class OperationalIncident(Base):
+    __tablename__ = "operational_incidents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    incident_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
+    component: Mapped[str] = mapped_column(String(80), nullable=False)
+    detected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    evidence: Mapped[dict | None] = mapped_column(JSONB)
+    root_cause: Mapped[str | None] = mapped_column(Text)
+    automated_action: Mapped[str | None] = mapped_column(Text)
+    recovery_status: Mapped[str] = mapped_column(String(30), default="open", nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    affected_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL")
+    )
+    affected_campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CallCostRecord(Base):
+    __tablename__ = "call_cost_records"
+    __table_args__ = (UniqueConstraint("call_id", name="uq_call_cost_records_call"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id", ondelete="CASCADE"), nullable=False)
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"))
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
+    llm_usage: Mapped[dict | None] = mapped_column(JSONB)
+    stt_usage: Mapped[dict | None] = mapped_column(JSONB)
+    tts_usage: Mapped[dict | None] = mapped_column(JSONB)
+    telephony_usage: Mapped[dict | None] = mapped_column(JSONB)
+    tool_usage: Mapped[dict | None] = mapped_column(JSONB)
+    estimated_cost: Mapped[float | None] = mapped_column()
+    successful_resolution: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    cost_per_resolution: Mapped[float | None] = mapped_column()
+    pricing_mode: Mapped[str] = mapped_column(String(20), default="unavailable", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

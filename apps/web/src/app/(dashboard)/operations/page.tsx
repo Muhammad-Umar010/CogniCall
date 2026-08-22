@@ -138,6 +138,55 @@ export default function OperationsPage() {
               ))}
             </CardContent>
           </Card>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Workforce</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Active agents {String(data.overview.workforce?.active_agents ?? 0)}</p>
+                <p>Active campaigns {String(data.overview.workforce?.active_campaigns ?? 0)}</p>
+                <p>Active calls {String(data.overview.workforce?.active_calls ?? 0)}</p>
+                <p>Completed calls {String(data.overview.workforce?.completed_calls ?? 0)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Quality</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Average quality {String(data.overview.quality?.average_quality ?? "unavailable")}</p>
+                <p>Resolution {String(data.overview.quality?.resolution_rate ?? "unavailable")}</p>
+                <p>Accuracy {String(data.overview.quality?.accuracy ?? "unavailable")}</p>
+                <p>Sentiment {String(data.overview.quality?.sentiment ?? "unavailable")}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Problems</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Active incidents {String(data.overview.problems?.active_incidents ?? 0)}</p>
+                <p>Knowledge gaps {String(data.overview.problems?.knowledge_gaps ?? 0)}</p>
+                <p>Tool failures {String(data.overview.problems?.tool_failures ?? 0)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Optimization & cost</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Recommendations {String(data.overview.optimization?.recommendations ?? 0)}</p>
+                <p>Applied {String(data.overview.optimization?.applied ?? 0)}</p>
+                <p>Experiments {String(data.overview.optimization?.experiments ?? 0)}</p>
+                <p>Rollbacks {String(data.overview.optimization?.rollbacks ?? 0)}</p>
+                <p>
+                  Cost mode {String(data.overview.cost?.pricing_mode ?? "unavailable")} · total{" "}
+                  {String(data.overview.cost?.total_cost ?? "unavailable")}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
     </div>

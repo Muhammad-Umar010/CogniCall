@@ -43,6 +43,10 @@ EXPECTED_TABLES = {
         "agent_performance_scores",
         "optimization_recommendations",
         "knowledge_gaps",
+        "call_quality_records",
+        "optimization_experiments",
+        "operational_incidents",
+        "call_cost_records",
     }
 
 EXPECTED_INDEXES = {
@@ -74,6 +78,12 @@ EXPECTED_INDEXES = {
     "ix_agent_performance_tenant_agent",
     "ix_optimization_recs_tenant_status",
     "ix_knowledge_gaps_tenant",
+    "ix_agent_versions_tenant_status",
+    "ix_call_quality_tenant_created",
+    "ix_call_quality_tenant_agent",
+    "ix_optimization_experiments_tenant_status",
+    "ix_operational_incidents_tenant_status",
+    "ix_call_cost_tenant_created",
 }
 
 EXPECTED_CONSTRAINTS = {
@@ -94,6 +104,8 @@ EXPECTED_CONSTRAINTS = {
     "uq_provider_health_tenant",
     "uq_voice_reliability_events_dedup",
     "uq_agent_versions_number",
+    "uq_call_quality_records_call",
+    "uq_call_cost_records_call",
 }
 
 
@@ -126,7 +138,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "014_voice_reliability_phase16"
+    assert version == "015_phase17_workforce_intel"
 
 
 def test_database_schema_and_migrations():

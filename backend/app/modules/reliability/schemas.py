@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CircuitBreakerResponse(BaseModel):
@@ -44,6 +44,11 @@ class OperationsOverviewResponse(BaseModel):
     campaigns: dict[str, Any]
     reliability: dict[str, Any]
     ai: dict[str, Any]
+    workforce: dict[str, Any] | None = None
+    quality: dict[str, Any] | None = None
+    problems: dict[str, Any] | None = None
+    optimization: dict[str, Any] | None = None
+    cost: dict[str, Any] | None = None
 
 
 class ReliabilityEventResponse(BaseModel):
@@ -55,12 +60,18 @@ class ReliabilityEventResponse(BaseModel):
 
 
 class AgentVersionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     agent_id: UUID
     version_number: int
     config_hash: str
     snapshot: dict[str, Any]
     published_at: datetime | None = None
+    status: str | None = None
+    creation_reason: str | None = None
+    deployed_at: datetime | None = None
+    rolled_back_at: datetime | None = None
 
 
 class AgentScoreResponse(BaseModel):
@@ -76,6 +87,8 @@ class AgentScoreResponse(BaseModel):
 
 
 class OptimizationRecommendationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     campaign_id: UUID | None = None
     agent_id: UUID | None = None
@@ -89,6 +102,12 @@ class OptimizationRecommendationResponse(BaseModel):
     auto_applied: bool = False
     created_at: datetime | None = None
     applied_at: datetime | None = None
+    current_configuration: dict[str, Any] | None = None
+    safety_class: str | None = None
+    safety_result: dict[str, Any] | None = None
+    rollback_version_id: UUID | None = None
+    validated_at: datetime | None = None
+    rejected_reason: str | None = None
 
 
 class KnowledgeGapResponse(BaseModel):
@@ -99,6 +118,10 @@ class KnowledgeGapResponse(BaseModel):
     reason: str
     occurrence_count: int
     last_seen_at: datetime | None = None
+    question_pattern: str | None = None
+    suggested_action: str | None = None
+    status: str | None = None
+    confidence: float | None = None
 
 
 class ReliabilityIngestRequest(BaseModel):

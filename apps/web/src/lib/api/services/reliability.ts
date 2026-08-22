@@ -15,6 +15,11 @@ export interface OperationsOverview {
   campaigns: Record<string, unknown>;
   reliability: Record<string, unknown>;
   ai: Record<string, unknown>;
+  workforce?: Record<string, unknown> | null;
+  quality?: Record<string, unknown> | null;
+  problems?: Record<string, unknown> | null;
+  optimization?: Record<string, unknown> | null;
+  cost?: Record<string, unknown> | null;
 }
 
 export interface CircuitBreaker {
@@ -45,6 +50,9 @@ export interface OptimizationRecommendation {
   confidence: number;
   status: string;
   autoApplied: boolean;
+  safetyClass?: string;
+  currentConfiguration?: Record<string, unknown>;
+  rejectedReason?: string;
 }
 
 export interface KnowledgeGap {
@@ -81,6 +89,11 @@ export async function getOperationsOverview(token: string): Promise<OperationsOv
     campaigns: (raw.campaigns as Record<string, unknown>) || {},
     reliability: (raw.reliability as Record<string, unknown>) || {},
     ai: (raw.ai as Record<string, unknown>) || {},
+    workforce: (raw.workforce as Record<string, unknown>) || null,
+    quality: (raw.quality as Record<string, unknown>) || null,
+    problems: (raw.problems as Record<string, unknown>) || null,
+    optimization: (raw.optimization as Record<string, unknown>) || null,
+    cost: (raw.cost as Record<string, unknown>) || null,
   };
 }
 
@@ -126,6 +139,9 @@ export async function listRecommendations(token: string): Promise<OptimizationRe
     confidence: Number(row.confidence ?? 0),
     status: String(row.status ?? "pending"),
     autoApplied: Boolean(row.auto_applied),
+    safetyClass: row.safety_class ? String(row.safety_class) : undefined,
+    currentConfiguration: (row.current_configuration as Record<string, unknown>) || undefined,
+    rejectedReason: row.rejected_reason ? String(row.rejected_reason) : undefined,
   }));
 }
 

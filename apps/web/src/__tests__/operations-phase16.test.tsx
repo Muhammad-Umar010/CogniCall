@@ -43,7 +43,7 @@ jest.mock("@/lib/api/services/reliability", () => ({
   ]),
   listRecommendations: jest.fn().mockResolvedValue([]),
   generateRecommendations: jest.fn(),
-  getAgentScore: jest.fn().mockResolvedValue({
+    getAgentScore: jest.fn().mockResolvedValue({
     agentId: "agent-1",
     score: 72,
     label: "operational_performance",
@@ -51,6 +51,58 @@ jest.mock("@/lib/api/services/reliability", () => ({
     weights: { completion: 0.25 },
     components: { completion: 0.8 },
     metrics: { total_calls: 10, completed_calls: 8, failed_calls: 1 },
+  }),
+}));
+
+jest.mock("@/lib/api/services/autonomy", () => ({
+  getAgentPerformanceDetail: jest.fn().mockResolvedValue({
+    score: 72,
+    label: "operational_performance",
+    csat_claimed: false,
+    weights: { completion: 0.25 },
+    components: { completion: 0.8 },
+    quality: { average_quality: 80, resolution_rate: 0.7, accuracy: 0.9, sentiment: 0.6 },
+    cost: { pricing_mode: "estimated", total_cost: 1.2 },
+    versions: [],
+    optimization_history: [],
+  }),
+  listExperiments: jest.fn().mockResolvedValue([]),
+  runOptimizationCycle: jest.fn().mockResolvedValue({ recommendations: [] }),
+  applyRecommendation: jest.fn(),
+  rollbackRecommendation: jest.fn(),
+  listKnowledgeIntelligence: jest.fn().mockResolvedValue([
+    {
+      id: "g1",
+      query: "refund policy",
+      question_pattern: "refund policy",
+      reason: "unanswered",
+      frequency: 12,
+      suggested_action: "Add a tenant-approved document",
+      status: "open",
+      invents_facts: false,
+    },
+  ]),
+  getCostSummary: jest.fn().mockResolvedValue({
+    pricing_mode: "estimated",
+    total_cost: 4.2,
+    cost_per_call: 0.21,
+    cost_per_resolution: 0.4,
+    call_count: 20,
+    by_agent: [],
+    by_campaign: [],
+    note: "Costs are list-price estimates, not invoiced amounts.",
+  }),
+  listAgentVersions: jest.fn().mockResolvedValue([
+    { id: "v1", version_number: 1, status: "deployed", published_at: "2026-08-22", creation_reason: "manual_publish" },
+  ]),
+  getCampaignIntelligence: jest.fn().mockResolvedValue({
+    statistics: { total_calls: 10, completed_calls: 7, failed_calls: 1, no_answer_calls: 2 },
+    max_concurrent_calls: 3,
+    quality: { average_quality: 71, resolution_rate: 0.7, sentiment: 0.5 },
+    cost: { pricing_mode: "unavailable", total_cost: null },
+    calling_windows: {},
+    variant_performance: {},
+    problems: [],
   }),
 }));
 
@@ -88,7 +140,7 @@ describe("Phase 16 operations UI", () => {
   it("shows optimization recommendation empty state", async () => {
     render(<OptimizationPage />);
     expect(await screen.findByText("Optimization")).toBeInTheDocument();
-    expect(screen.getByText(/Generate recommendations/i)).toBeInTheDocument();
+    expect(screen.getByText(/Run optimization cycle/i)).toBeInTheDocument();
     expect(
       await screen.findByText(/No recommendations yet/i)
     ).toBeInTheDocument();

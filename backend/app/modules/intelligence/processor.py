@@ -59,6 +59,14 @@ async def _process_call_intelligence(call_id: UUID, tenant_id: UUID, *, force: b
         except Exception:
             await db.rollback()
             logger.exception("Intelligence processing failed call_id=%s", call_id)
+        try:
+            from app.modules.autonomy.service import AutonomyService
+
+            await AutonomyService(db, tenant_id).analyze_completed_call(call_id)
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            logger.exception("Phase 17 quality analysis failed call_id=%s", call_id)
 
 
 class IntelligenceProcessor:

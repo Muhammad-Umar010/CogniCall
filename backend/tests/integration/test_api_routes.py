@@ -21,3 +21,7 @@ def test_api_v1_operations_requires_auth(client):
     assert response.status_code == 401
     response = client.get("/api/v1/optimization/recommendations")
     assert response.status_code == 401
+    response = client.get("/api/v1/quality/summary")
+    assert response.status_code == 401
+    response = client.get("/api/v1/incidents")
+    assert response.status_code == 401

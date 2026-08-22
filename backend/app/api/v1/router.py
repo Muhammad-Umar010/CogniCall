@@ -22,6 +22,7 @@ from app.modules.campaigns.practice_router import router as practice_router
 from app.modules.campaigns.internal_router import router as campaigns_internal_router
 from app.modules.reliability.router import router as reliability_router
 from app.modules.reliability.internal_router import router as reliability_internal_router
+from app.modules.autonomy.router import router as autonomy_router
 
 api_v1_router = APIRouter()
 
@@ -44,4 +45,5 @@ api_v1_router.include_router(practice_router, prefix="/practice", tags=["Practic
 api_v1_router.include_router(campaigns_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(reliability_router, tags=["Reliability"])
 api_v1_router.include_router(reliability_internal_router, prefix="/internal", tags=["Internal"])
+api_v1_router.include_router(autonomy_router, tags=["Autonomy"])
 api_v1_router.include_router(websocket_router, prefix="/ws", tags=["WebSocket"])
