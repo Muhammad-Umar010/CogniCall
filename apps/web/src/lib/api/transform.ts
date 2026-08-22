@@ -37,6 +37,14 @@ export function toAgent(raw: Record<string, unknown>): Agent {
     phoneNumber: raw.phone_number ? String(raw.phone_number) : undefined,
     status: (raw.status as Agent["status"]) ?? "draft",
     isActive: Boolean(raw.is_active ?? raw.isActive ?? false),
+    language: raw.language ? String(raw.language) : undefined,
+    greeting: raw.greeting ? String(raw.greeting) : undefined,
+    personality: raw.personality ? String(raw.personality) : undefined,
+    conversationStyle: raw.conversation_style ? String(raw.conversation_style) : undefined,
+    operatingConfig:
+      raw.operating_config && typeof raw.operating_config === "object"
+        ? (raw.operating_config as Record<string, unknown>)
+        : undefined,
     createdAt: String(raw.created_at ?? raw.createdAt ?? ""),
     updatedAt: String(raw.updated_at ?? raw.updatedAt ?? ""),
   };
@@ -64,6 +72,9 @@ export function toCall(raw: Record<string, unknown>): Call {
     endedAt: raw.ended_at ? String(raw.ended_at) : undefined,
     queuedAt: raw.queued_at ? String(raw.queued_at) : undefined,
     createdAt: String(raw.created_at ?? raw.createdAt ?? ""),
+    disposition: raw.disposition ? String(raw.disposition) : undefined,
+    conversationState: raw.conversation_state ? String(raw.conversation_state) : undefined,
+    answeredBy: raw.answered_by ? String(raw.answered_by) : undefined,
   };
 }
 

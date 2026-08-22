@@ -122,13 +122,32 @@ class ConversationStore:
         await self._trim(conversation_id)
 
     async def _trim(self, conversation_id: str) -> None:
+        await self.maybe_compact(conversation_id)
+
+    async def maybe_compact(self, conversation_id: str) -> None:
+        """Roll older turns into a summary so the LLM does not receive unbounded history."""
+        messages = await self.get_messages(conversation_id)
+        keep = settings.CONVERSATION_SUMMARY_KEEP_MESSAGES
+        if len(messages) <= settings.MAX_CONVERSATION_MESSAGES:
+            return
+        system = messages[0] if messages and messages[0].role == "system" else None
+        recent = messages[-keep:]
+        older = messages[1:-keep] if system else messages[:-keep]
+        snippets: list[str] = []
+        for item in older:
+            if item.role in {"user", "assistant"} and item.content:
+                snippets.append(f"{item.role}: {item.content[:240]}")
+        summary = "Conversation so far (compacted): " + " | ".join(snippets[-12:])
         redis = await get_redis()
         key = self._messages_key(conversation_id)
-        length = await redis.llen(key)
-        max_msgs = settings.MAX_CONVERSATION_MESSAGES
-        if length > max_msgs:
-            # Keep system message (index 0) and most recent messages
-            await redis.ltrim(key, length - max_msgs, -1)
+        await redis.delete(key)
+        rebuilt: list[LLMMessage] = []
+        if system:
+            rebuilt.append(system)
+        rebuilt.append(LLMMessage(role="system", content=summary))
+        rebuilt.extend(recent)
+        for message in rebuilt:
+            await self.append_message(conversation_id, message)
 
     async def delete(self, conversation_id: str) -> None:
         redis = await get_redis()

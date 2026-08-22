@@ -110,3 +110,24 @@ export async function initiateOutboundCall(
   );
   return toCall(assertNotStub<Record<string, unknown>>(data));
 }
+
+export interface CallEventItem {
+  id: string;
+  eventType: string;
+  payload?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export async function getCallEvents(token: string, id: string): Promise<CallEventItem[]> {
+  const data = await api.get<Array<Record<string, unknown>> | { message: string }>(
+    API_ENDPOINTS.CALLS.EVENTS(id),
+    { token }
+  );
+  const rows = assertNotStub<Array<Record<string, unknown>>>(data);
+  return rows.map((raw) => ({
+    id: String(raw.id),
+    eventType: String(raw.event_type ?? raw.eventType ?? ""),
+    payload: (raw.payload as Record<string, unknown> | null) ?? null,
+    createdAt: String(raw.created_at ?? raw.createdAt ?? ""),
+  }));
+}

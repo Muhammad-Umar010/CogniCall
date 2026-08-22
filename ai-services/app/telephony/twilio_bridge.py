@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable
 
 from fastapi import WebSocket
 
+from app.core.config import settings
 from app.voice.engine import RealtimeVoiceEngine
 from app.voice import protocol as P
 from app.voice.schemas import SessionStartPayload
@@ -21,8 +22,6 @@ SendFn = Callable[[dict[str, Any]], Awaitable[None]]
 class TwilioMediaBridge:
     """Translates Twilio bidirectional media streams to the voice engine protocol."""
 
-    SILENCE_FLUSH_SECONDS = 1.2
-
     def __init__(self, websocket: WebSocket, claims: dict[str, Any]) -> None:
         self._ws = websocket
         self._claims = claims
@@ -31,6 +30,12 @@ class TwilioMediaBridge:
         self._turn_timer: asyncio.Task | None = None
         self._speaking = False
         self._closed = False
+
+    @property
+    def silence_flush_seconds(self) -> float:
+        if self._engine is not None:
+            return float(getattr(self._engine, "_silence_timeout", settings.VOICE_SILENCE_TIMEOUT_SECONDS))
+        return settings.VOICE_SILENCE_TIMEOUT_SECONDS
 
     async def _send_to_twilio(self, message: dict[str, Any]) -> None:
         if self._closed:
@@ -51,6 +56,11 @@ class TwilioMediaBridge:
                 )
             if message.get("is_final"):
                 self._speaking = False
+        elif msg_type == P.AUDIO_CLEAR and self._stream_sid:
+            self._speaking = False
+            await self._ws.send_text(
+                json.dumps({"event": "clear", "streamSid": self._stream_sid})
+            )
         elif msg_type == P.ERROR:
             logger.warning(
                 "Telephony voice error call_id=%s code=%s message=%s",
@@ -66,7 +76,7 @@ class TwilioMediaBridge:
 
     async def _flush_after_silence(self) -> None:
         try:
-            await asyncio.sleep(self.SILENCE_FLUSH_SECONDS)
+            await asyncio.sleep(self.silence_flush_seconds)
             if self._engine and not self._closed:
                 await self._engine.handle_audio_end()
         except asyncio.CancelledError:
@@ -97,26 +107,27 @@ class TwilioMediaBridge:
                 try:
                     event = json.loads(raw)
                 except json.JSONDecodeError:
+                    logger.debug("Ignoring malformed telephony media JSON")
                     continue
 
                 event_type = event.get("event")
-                if event_type == "connected":
+                if event_type in {"connected", "mark", "dtmf"}:
                     continue
                 if event_type == "start":
                     self._stream_sid = event.get("start", {}).get("streamSid") or event.get("streamSid")
+                    if self._engine and self._engine.session_id:
+                        await self._engine._set_state("listening")
                     continue
                 if event_type == "media":
                     payload = event.get("media", {}).get("payload", "")
                     if not payload:
                         continue
-                    if self._speaking:
-                        await self._engine.handle_barge_in()
-                        self._speaking = False
                     await self._engine.handle_audio_input(payload)
                     await self._schedule_turn_end()
                     continue
                 if event_type == "stop":
                     break
+                logger.debug("Ignoring unknown telephony media event type=%s", event_type)
         except asyncio.CancelledError:
             raise
         finally:

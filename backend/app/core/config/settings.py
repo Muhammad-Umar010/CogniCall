@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     AI_SERVICES_WS_URL: str = "ws://localhost:8001"
     TELEPHONY_RECORDING_ENABLED: bool = False
     TELEPHONY_MEDIA_TOKEN_TTL_SECONDS: int = 3600
+    TELEPHONY_AMD_ENABLED: bool = False
 
     # CRM
     CRM_ENCRYPTION_KEY: str = ""

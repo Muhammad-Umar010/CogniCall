@@ -30,8 +30,17 @@ TWILIO_STATUS_MAP = {
     "completed": "completed",
     "busy": "failed",
     "failed": "failed",
-    "no-answer": "failed",
+    "no-answer": "no_answer",
     "canceled": "cancelled",
+}
+
+MACHINE_ANSWERED_BY = {
+    "machine_start",
+    "machine_end_beep",
+    "machine_end_silence",
+    "machine_end_other",
+    "machine",
+    "fax",
 }
 
 
@@ -94,6 +103,10 @@ class TwilioTelephonyProvider(TelephonyProvider):
             create_kwargs["record"] = True
             create_kwargs["recording_status_callback"] = context.recording_callback_url
             create_kwargs["recording_status_callback_method"] = "POST"
+        if settings.TELEPHONY_AMD_ENABLED:
+            create_kwargs["machine_detection"] = "DetectMessageEnd"
+            create_kwargs["async_amd"] = True
+            create_kwargs["async_amd_status_callback"] = context.status_callback_url
 
         call = client.calls.create(**create_kwargs)
         return ProviderCallResult(
@@ -125,11 +138,20 @@ class TwilioTelephonyProvider(TelephonyProvider):
 
     def parse_status_event(self, params: dict[str, str]) -> CallStatusEvent:
         provider_status = params.get("CallStatus", "")
+        answered_by = (params.get("AnsweredBy") or "").strip().lower() or None
+        mapped = self.map_provider_status(provider_status)
+        failure_reason = params.get("ErrorMessage") or params.get("SipResponseCode")
+        if provider_status.lower() in {"busy", "no-answer"} and not failure_reason:
+            failure_reason = provider_status.lower()
+        if answered_by in MACHINE_ANSWERED_BY:
+            mapped = "voicemail"
+            failure_reason = failure_reason or f"voicemail:{answered_by}"
         return CallStatusEvent(
             provider_call_id=params.get("CallSid", ""),
-            status=self.map_provider_status(provider_status),
+            status=mapped,
             duration_seconds=int(params.get("CallDuration", "0") or "0") or None,
-            failure_reason=params.get("ErrorMessage") or params.get("SipResponseCode"),
+            failure_reason=failure_reason,
+            answered_by=answered_by,
             raw=dict(params),
         )
 

@@ -19,6 +19,11 @@ class AgentCreateRequest(BaseModel):
     greeting: str | None = None
     closing_behavior: str | None = None
     conversation_style: str | None = None
+    speaking_style: str | None = None
+    response_behavior: str | None = None
+    interruption_sensitivity: str | None = None
+    silence_timeout_seconds: int | None = None
+    max_call_duration_seconds: int | None = None
     business_rules: dict | None = None
     operating_config: dict | None = None
 
@@ -36,6 +41,11 @@ class AgentUpdateRequest(BaseModel):
     greeting: str | None = None
     closing_behavior: str | None = None
     conversation_style: str | None = None
+    speaking_style: str | None = None
+    response_behavior: str | None = None
+    interruption_sensitivity: str | None = None
+    silence_timeout_seconds: int | None = None
+    max_call_duration_seconds: int | None = None
     business_rules: dict | None = None
     operating_config: dict | None = None
     phone_number: str | None = None
@@ -60,6 +70,14 @@ class AgentResponse(TimestampSchema):
     business_rules: dict | None = None
     operating_config: dict | None = None
     published_at: datetime | None = None
+
+    @property
+    def speaking_style(self) -> str | None:
+        return (self.operating_config or {}).get("speaking_style")
+
+    @property
+    def response_behavior(self) -> str | None:
+        return (self.operating_config or {}).get("response_behavior")
 
 
 class AgentDeployRequest(BaseModel):

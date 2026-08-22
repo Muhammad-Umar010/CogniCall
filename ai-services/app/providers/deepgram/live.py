@@ -12,9 +12,10 @@ import websockets
 
 from app.core.config import settings
 from app.core.exceptions import ProviderError, ProviderNotConfiguredError
+from app.providers.protocols import LiveSTTSession
 
 
-class DeepgramLiveTranscriber:
+class DeepgramLiveTranscriber(LiveSTTSession):
     """Streams audio to Deepgram live API and yields partial/final transcripts."""
 
     DEEPGRAM_WS_URL = "wss://api.deepgram.com/v1/listen"

@@ -17,6 +17,7 @@ jest.mock("@/lib/api/services/calls", () => ({
   getCall: jest.fn(),
   getCallTranscript: jest.fn(),
   getCallRecording: jest.fn(),
+  getCallEvents: jest.fn().mockResolvedValue([]),
 }));
 
 jest.mock("@/lib/api/services/intelligence", () => ({

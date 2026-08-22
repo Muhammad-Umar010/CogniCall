@@ -21,6 +21,14 @@ export interface AgentFormValues {
   description: string;
   voiceId: string;
   systemPrompt: string;
+  language: string;
+  greeting: string;
+  personality: string;
+  speakingStyle: string;
+  responseBehavior: string;
+  interruptionSensitivity: string;
+  silenceTimeoutSeconds: string;
+  maxCallDurationSeconds: string;
   isActive: boolean;
   status: Agent["status"];
 }
@@ -37,6 +45,14 @@ const defaultValues: AgentFormValues = {
   description: "",
   voiceId: "",
   systemPrompt: "",
+  language: "en",
+  greeting: "",
+  personality: "",
+  speakingStyle: "",
+  responseBehavior: "",
+  interruptionSensitivity: "medium",
+  silenceTimeoutSeconds: "1.2",
+  maxCallDurationSeconds: "600",
   isActive: false,
   status: "draft",
 };
@@ -92,6 +108,110 @@ export function AgentForm({
           placeholder="elevenlabs-voice-id"
           disabled={loading}
         />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="language">Language</Label>
+          <Input
+            id="language"
+            value={values.language}
+            onChange={(e) => setValues((v) => ({ ...v, language: e.target.value }))}
+            placeholder="en"
+            disabled={loading}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="speakingStyle">Speaking style</Label>
+          <Input
+            id="speakingStyle"
+            value={values.speakingStyle}
+            onChange={(e) => setValues((v) => ({ ...v, speakingStyle: e.target.value }))}
+            placeholder="calm, concise"
+            disabled={loading}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="greeting">Greeting</Label>
+        <Textarea
+          id="greeting"
+          value={values.greeting}
+          onChange={(e) => setValues((v) => ({ ...v, greeting: e.target.value }))}
+          placeholder="Hi, thanks for calling. How can I help you today?"
+          rows={2}
+          disabled={loading}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="personality">Personality</Label>
+        <Textarea
+          id="personality"
+          value={values.personality}
+          onChange={(e) => setValues((v) => ({ ...v, personality: e.target.value }))}
+          placeholder="Professional, warm, and direct."
+          rows={2}
+          disabled={loading}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="responseBehavior">Response behavior</Label>
+        <Textarea
+          id="responseBehavior"
+          value={values.responseBehavior}
+          onChange={(e) => setValues((v) => ({ ...v, responseBehavior: e.target.value }))}
+          placeholder="Keep answers short. Confirm actions before ending the call."
+          rows={2}
+          disabled={loading}
+        />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-2">
+          <Label htmlFor="interruptionSensitivity">Interruption sensitivity</Label>
+          <Select
+            value={values.interruptionSensitivity}
+            onValueChange={(interruptionSensitivity) =>
+              setValues((v) => ({ ...v, interruptionSensitivity }))
+            }
+            disabled={loading}
+          >
+            <SelectTrigger id="interruptionSensitivity">
+              <SelectValue placeholder="medium" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="low">Low</SelectItem>
+              <SelectItem value="medium">Medium</SelectItem>
+              <SelectItem value="high">High</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="silenceTimeoutSeconds">Silence timeout (seconds)</Label>
+          <Input
+            id="silenceTimeoutSeconds"
+            type="number"
+            min="0.4"
+            step="0.1"
+            value={values.silenceTimeoutSeconds}
+            onChange={(e) => setValues((v) => ({ ...v, silenceTimeoutSeconds: e.target.value }))}
+            disabled={loading}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="maxCallDurationSeconds">Max call duration (seconds)</Label>
+          <Input
+            id="maxCallDurationSeconds"
+            type="number"
+            min="30"
+            value={values.maxCallDurationSeconds}
+            onChange={(e) => setValues((v) => ({ ...v, maxCallDurationSeconds: e.target.value }))}
+            disabled={loading}
+          />
+        </div>
       </div>
 
       <div className="space-y-2">

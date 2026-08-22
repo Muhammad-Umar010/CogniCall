@@ -12,6 +12,25 @@ from app.modules.agents.schemas import AgentCreateRequest, AgentDeployRequest, A
 from app.repositories.agent import AgentRepository
 from app.utils.pagination import build_paginated_response
 
+VOICE_CONFIG_KEYS = (
+    "speaking_style",
+    "response_behavior",
+    "interruption_sensitivity",
+    "silence_timeout_seconds",
+    "max_call_duration_seconds",
+)
+
+
+def merge_voice_operating_config(existing: dict | None, updates: dict) -> dict:
+    merged = dict(existing or {})
+    for key in VOICE_CONFIG_KEYS:
+        if key in updates and updates[key] is not None:
+            merged[key] = updates[key]
+    extra = updates.get("operating_config")
+    if isinstance(extra, dict):
+        merged.update(extra)
+    return merged
+
 
 class AgentService:
     """Orchestrates AI voice agent CRUD and deployment configuration."""
@@ -48,9 +67,13 @@ class AgentService:
             personality=data.personality,
             greeting=data.greeting,
             closing_behavior=data.closing_behavior,
-            conversation_style=data.conversation_style,
+            conversation_style=data.conversation_style or data.speaking_style,
             business_rules=data.business_rules,
-            operating_config=data.operating_config,
+            operating_config=merge_voice_operating_config(
+                data.operating_config,
+                data.model_dump(exclude_unset=True),
+            )
+            or None,
         )
         created = await self._repo.create(agent)
         from app.modules.campaigns.service import CampaignService
@@ -69,6 +92,14 @@ class AgentService:
         if agent is None:
             raise NotFoundError("Agent", str(agent_id))
         updates = data.model_dump(exclude_unset=True)
+        voice_updates = {key: updates.pop(key) for key in list(VOICE_CONFIG_KEYS) if key in updates}
+        if voice_updates or "operating_config" in updates:
+            updates["operating_config"] = merge_voice_operating_config(
+                agent.operating_config,
+                {**voice_updates, "operating_config": updates.get("operating_config")},
+            )
+        if "speaking_style" in voice_updates and "conversation_style" not in updates:
+            updates["conversation_style"] = voice_updates["speaking_style"]
         await self._repo.update_fields(agent, **updates)
         return self._to_response(agent)
 

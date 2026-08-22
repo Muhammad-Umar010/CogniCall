@@ -72,14 +72,14 @@ def test_session_lifecycle(voice_client, voice_jwt_secret):
         assert ended["type"] == P.SESSION_ENDED
 
 
-def test_empty_audio_no_response(voice_client, voice_jwt_secret):
+def test_empty_audio_sends_response_end(voice_client, voice_jwt_secret):
     token = make_voice_token(secret=voice_jwt_secret)
     with _connect(voice_client, token) as ws:
         ws.send_json({"type": P.SESSION_START, "agent_id": "agent-1"})
         json.loads(ws.receive_text())
         ws.send_json({"type": P.AUDIO_END})
-        with pytest.raises(Exception):
-            ws.receive_text(timeout=1)
+        msg = json.loads(ws.receive_text())
+        assert msg["type"] == P.RESPONSE_END
 
 
 def test_barge_in_cancels_turn(voice_client, voice_jwt_secret):
@@ -96,6 +96,8 @@ def test_barge_in_cancels_turn(voice_client, voice_jwt_secret):
         ws.send_json({"type": P.BARGE_IN})
         ack = json.loads(ws.receive_text())
         assert ack["type"] == "barge_in.ack"
+        clear = json.loads(ws.receive_text())
+        assert clear["type"] == P.AUDIO_CLEAR
         ws.send_json({"type": P.SESSION_END})
         ended = json.loads(ws.receive_text())
         assert ended["type"] == P.SESSION_ENDED

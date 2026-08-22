@@ -117,8 +117,12 @@ def map_disposition(
             candidates.insert(0, "VOICEMAIL")
     if call_status in {"failed", "busy"}:
         candidates.append("TEMPORARY_FAILURE")
-    if call_status == "no-answer":
+    if call_status in {"no-answer", "no_answer"}:
         candidates.append("NO_ANSWER")
+    if call_status == "voicemail":
+        candidates.insert(0, "VOICEMAIL")
+    if call_status == "disconnected":
+        candidates.append("FAILED")
 
     for item in candidates:
         code = normalize_disposition(item)

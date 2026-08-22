@@ -365,7 +365,9 @@ class CampaignService:
             "personality": agent.personality,
             "closing_behavior": agent.closing_behavior,
             "language": agent.language,
+            "conversation_style": agent.conversation_style,
             "business_rules": agent.business_rules,
+            "operating_config": agent.operating_config,
             "published_at": datetime.now(UTC).isoformat(),
         }
 
@@ -897,6 +899,8 @@ class CampaignService:
                     current_action=latest_tool,
                     tool_status=latest_tool,
                     started_at=call.started_at,
+                    conversation_state=call.conversation_state,
+                    latest_event=call.conversation_state,
                 )
             )
         return results

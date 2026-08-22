@@ -1,6 +1,7 @@
 """ElevenLabs TTS provider adapter."""
 
 from collections.abc import AsyncGenerator
+from typing import Any
 
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -79,7 +80,9 @@ class ElevenLabsProvider(TTSProvider):
         text: str,
         *,
         voice_id: str | None = None,
+        language: str = "en",
         output_format: str | None = None,
+        cancel_event: Any | None = None,
     ) -> AsyncGenerator[StreamChunk, None]:
         """Stream TTS via ElevenLabs streaming endpoint."""
         self._require_configured()
@@ -102,6 +105,8 @@ class ElevenLabsProvider(TTSProvider):
                 async with client.stream("POST", url, headers=headers, json=body) as response:
                     response.raise_for_status()
                     async for chunk in response.aiter_bytes():
+                        if cancel_event is not None and getattr(cancel_event, "is_set", lambda: False)():
+                            break
                         if chunk:
                             yield StreamChunk(content=chunk, is_final=False, chunk_type="audio")
             yield StreamChunk(content=b"", is_final=True, chunk_type="audio")

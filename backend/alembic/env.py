@@ -19,6 +19,7 @@ from app.models.enterprise import (  # noqa: F401
     CampaignCallSettings,
     CampaignContact,
     CampaignKnowledgeLink,
+    VoiceSession,
 )
 
 config = context.config

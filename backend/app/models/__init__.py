@@ -105,6 +105,8 @@ class Call(Base, TimestampMixin):
     resolution_outcome: Mapped[str | None] = mapped_column(String(50))
     is_practice: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     disposition: Mapped[str | None] = mapped_column(String(50))
+    conversation_state: Mapped[str | None] = mapped_column(String(40))
+    answered_by: Mapped[str | None] = mapped_column(String(40))
 
     transcript_segments: Mapped[list["CallTranscriptSegment"]] = relationship(
         back_populates="call",
@@ -302,6 +304,7 @@ from app.models.enterprise import (  # noqa: E402
     Integration,
     Subscription,
     SubscriptionEvent,
+    VoiceSession,
 )
 
 __all__ = [
@@ -337,4 +340,5 @@ __all__ = [
     "AgentActionLog",
     "AgentPracticeSession",
     "AgentEvaluation",
+    "VoiceSession",
 ]

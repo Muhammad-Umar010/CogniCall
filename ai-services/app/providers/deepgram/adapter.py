@@ -7,7 +7,8 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 from app.core.config import settings
 from app.core.exceptions import ProviderError, ProviderNotConfiguredError
-from app.providers.protocols import STTProvider, StreamChunk, TranscriptionResult
+from app.providers.deepgram.live import DeepgramLiveTranscriber
+from app.providers.protocols import LiveSTTSession, STTProvider, StreamChunk, TranscriptionResult
 
 DEEPGRAM_API_URL = "https://api.deepgram.com/v1/listen"
 
@@ -90,3 +91,14 @@ class DeepgramProvider(STTProvider):
             chunks.append(chunk)
         result = await self.transcribe(b"".join(chunks), language=language)
         yield StreamChunk(content=result.text, is_final=True, chunk_type="transcript")
+
+    async def start_live(
+        self,
+        *,
+        language: str = "en",
+        content_type: str = "audio/wav",
+    ) -> LiveSTTSession | None:
+        self._require_configured()
+        session = DeepgramLiveTranscriber(language=language, content_type=content_type)
+        await session.start()
+        return session

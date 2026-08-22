@@ -173,3 +173,33 @@ def test_outbound_failure_persists_call(authed_client):
     assert any(c["id"] == body["id"] for c in listed["items"])
     reset_telephony_provider()
     set_telephony_provider(MockTwilioProvider())
+
+
+def test_voice_session_upsert_is_tenant_scoped(authed_client):
+    client, headers, agent, tenant_id = authed_client
+    call = client.post(
+        f"{API}/calls/outbound",
+        headers=headers,
+        json={"agent_id": agent["id"], "phone_number": "+15559876543"},
+    ).json()
+
+    ok = client.post(
+        f"{API}/internal/calls/{call['id']}/voice-session",
+        headers=INTERNAL_HEADERS,
+        json={
+            "tenant_id": tenant_id,
+            "conversation_state": "listening",
+            "session_key": str(uuid.uuid4()),
+        },
+    )
+    assert ok.status_code == 204
+
+    denied = client.post(
+        f"{API}/internal/calls/{call['id']}/voice-session",
+        headers=INTERNAL_HEADERS,
+        json={
+            "tenant_id": str(uuid.uuid4()),
+            "conversation_state": "speaking",
+        },
+    )
+    assert denied.status_code in {404, 403}

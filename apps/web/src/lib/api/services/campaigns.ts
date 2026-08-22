@@ -96,6 +96,9 @@ export interface LiveMonitoredCall {
   phoneNumber?: string;
   transcript?: string;
   currentAction?: string;
+  conversationState?: string;
+  latestEvent?: string;
+  errorState?: string;
 }
 
 export interface AgentTool {
@@ -260,6 +263,9 @@ export async function listLiveCalls(token: string): Promise<LiveMonitoredCall[]>
     phoneNumber: raw.phone_number ? String(raw.phone_number) : undefined,
     transcript: raw.transcript ? String(raw.transcript) : undefined,
     currentAction: raw.current_action ? String(raw.current_action) : undefined,
+    conversationState: raw.conversation_state ? String(raw.conversation_state) : undefined,
+    latestEvent: raw.latest_event ? String(raw.latest_event) : undefined,
+    errorState: raw.error_state ? String(raw.error_state) : undefined,
   }));
 }
 

@@ -270,6 +270,10 @@ class LiveCallMonitorResponse(BaseModel):
     current_action: str | None = None
     tool_status: str | None = None
     started_at: datetime | None = None
+    conversation_state: str | None = None
+    contact_name: str | None = None
+    latest_event: str | None = None
+    error_state: str | None = None
 
 
 class AgentToolUpdateRequest(BaseModel):

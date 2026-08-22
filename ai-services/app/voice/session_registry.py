@@ -1,7 +1,7 @@
 """Redis-backed voice session ownership registry."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 
 from app.core.exceptions import UnauthorizedError
 from app.core.redis_client import get_redis
@@ -13,6 +13,15 @@ class VoiceSessionRecord:
     tenant_id: str
     user_id: str
     agent_id: str
+    call_id: str | None = None
+    campaign_id: str | None = None
+    conversation_id: str | None = None
+    conversation_state: str = "connected"
+    turn_index: int = 0
+    interruption_count: int = 0
+    error_state: str | None = None
+    provider: str | None = None
+    provider_stream_sid: str | None = None
 
 
 class VoiceSessionRegistry:
@@ -29,7 +38,8 @@ class VoiceSessionRegistry:
         if not raw:
             return None
         data = json.loads(raw)
-        return VoiceSessionRecord(**data)
+        allowed = {item.name for item in fields(VoiceSessionRecord)}
+        return VoiceSessionRecord(**{key: value for key, value in data.items() if key in allowed})
 
     async def verify_owner(self, session_id: str, tenant_id: str) -> VoiceSessionRecord:
         record = await self.get(session_id)

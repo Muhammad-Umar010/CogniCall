@@ -35,6 +35,7 @@ EXPECTED_TABLES = {
         "campaign_phone_numbers",
         "campaign_events",
         "campaign_statistics",
+        "voice_sessions",
     }
 
 EXPECTED_INDEXES = {
@@ -57,6 +58,9 @@ EXPECTED_INDEXES = {
     "ix_campaign_statistics_tenant",
     "ix_calls_campaign_disposition",
     "ix_calls_campaign_status",
+    "ix_calls_tenant_conversation_state",
+    "ix_voice_sessions_tenant_call",
+    "ix_voice_sessions_tenant_state",
 }
 
 EXPECTED_CONSTRAINTS = {
@@ -72,6 +76,7 @@ EXPECTED_CONSTRAINTS = {
     "uq_campaign_phone_numbers_tenant_phone",
     "uq_campaign_events_dedup_key",
     "uq_campaign_statistics_campaign",
+    "uq_voice_sessions_call",
 }
 
 
@@ -104,7 +109,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "012_campaign_operations_phase14"
+    assert version == "013_voice_sessions_phase15"
 
 
 def test_database_schema_and_migrations():

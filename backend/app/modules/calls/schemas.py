@@ -44,6 +44,8 @@ class CallResponse(TimestampSchema):
     resolution_outcome: str | None = None
     is_practice: bool = False
     disposition: str | None = None
+    conversation_state: str | None = None
+    answered_by: str | None = None
 
 
 class TranscriptSegmentResponse(BaseModel):

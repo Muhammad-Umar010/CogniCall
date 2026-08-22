@@ -75,6 +75,7 @@ class TelephonyService:
         event_type: str | None = None,
         event_payload: dict | None = None,
         dedup_key: str | None = None,
+        answered_by: str | None = None,
     ) -> bool:
         """Apply guarded status transition. Returns True if status changed."""
         previous = call.status
@@ -99,6 +100,10 @@ class TelephonyService:
             call.failure_reason = failure_reason
         if duration_seconds is not None:
             call.duration_seconds = duration_seconds
+        if answered_by:
+            call.answered_by = answered_by
+        if applied in {"voicemail", "no_answer", "disconnected", "failed", "completed"}:
+            call.conversation_state = applied
 
         if applied in TERMINAL_STATUSES:
             call.ended_at = call.ended_at or self._now()
@@ -128,6 +133,59 @@ class TelephonyService:
         if applied in TERMINAL_STATUSES and previous not in TERMINAL_STATUSES:
             from app.modules.intelligence.processor import schedule_intelligence_processing
 
+            if call.campaign_id:
+                from app.models import Campaign, CampaignContact
+                from app.modules.campaigns.dispositions import map_disposition
+                from app.modules.campaigns.events import emit_campaign_event
+                from app.modules.campaigns.queue import apply_contact_result, clear_inflight
+                from app.modules.campaigns.statistics import record_call_finished
+
+                campaign = await self._db.get(Campaign, call.campaign_id)
+                if campaign is not None:
+                    disposition = map_disposition(
+                        call_status=applied,
+                        failure_reason=call.failure_reason,
+                        resolution_outcome=call.resolution_outcome,
+                        intelligence_outcome=None,
+                        configured=campaign.disposition_config,
+                    )
+                    if not call.disposition:
+                        call.disposition = disposition
+                    await record_call_finished(
+                        self._db,
+                        tenant_id=call.tenant_id,
+                        campaign_id=campaign.id,
+                        status=applied,
+                        disposition=call.disposition,
+                        duration_seconds=call.duration_seconds,
+                        answered=applied == "completed",
+                    )
+                    if call.contact_id:
+                        contact = await self._db.get(CampaignContact, call.contact_id)
+                        if contact is not None:
+                            await apply_contact_result(
+                                self._db,
+                                contact=contact,
+                                campaign=campaign,
+                                call=call,
+                                disposition=call.disposition or disposition,
+                            )
+                    else:
+                        await clear_inflight(campaign.id, call.id)
+                    await emit_campaign_event(
+                        self._db,
+                        tenant_id=call.tenant_id,
+                        campaign_id=campaign.id,
+                        event_type="campaign.call.completed"
+                        if applied == "completed"
+                        else "campaign.call.failed",
+                        payload={
+                            "call_id": str(call.id),
+                            "status": applied,
+                            "disposition": call.disposition,
+                        },
+                        dedup_key=f"telephony-terminal:{call.id}:{applied}",
+                    )
             schedule_intelligence_processing(call.id, call.tenant_id)
         return True
 
@@ -405,6 +463,7 @@ class TelephonyService:
             event.status,
             failure_reason=event.failure_reason,
             duration_seconds=event.duration_seconds,
+            answered_by=event.answered_by,
             dedup_key=f"event:{dedup_key}",
         )
 

@@ -35,6 +35,18 @@ export default function AgentDetailPage() {
         description: values.description || undefined,
         voiceId: values.voiceId || undefined,
         systemPrompt: values.systemPrompt || undefined,
+        language: values.language || undefined,
+        greeting: values.greeting || undefined,
+        personality: values.personality || undefined,
+        speakingStyle: values.speakingStyle || undefined,
+        responseBehavior: values.responseBehavior || undefined,
+        interruptionSensitivity: values.interruptionSensitivity || undefined,
+        silenceTimeoutSeconds: values.silenceTimeoutSeconds
+          ? Number(values.silenceTimeoutSeconds)
+          : undefined,
+        maxCallDurationSeconds: values.maxCallDurationSeconds
+          ? Number(values.maxCallDurationSeconds)
+          : undefined,
         status: values.status,
         isActive: values.isActive,
       });
@@ -104,6 +116,14 @@ export default function AgentDetailPage() {
               description: agent.description ?? "",
               voiceId: agent.voiceId ?? "",
               systemPrompt: "",
+              language: agent.language ?? "en",
+              greeting: agent.greeting ?? "",
+              personality: agent.personality ?? "",
+              speakingStyle: String(agent.operatingConfig?.speaking_style ?? agent.conversationStyle ?? ""),
+              responseBehavior: String(agent.operatingConfig?.response_behavior ?? ""),
+              interruptionSensitivity: String(agent.operatingConfig?.interruption_sensitivity ?? "medium"),
+              silenceTimeoutSeconds: String(agent.operatingConfig?.silence_timeout_seconds ?? "1.2"),
+              maxCallDurationSeconds: String(agent.operatingConfig?.max_call_duration_seconds ?? "600"),
               isActive: agent.isActive,
               status: agent.status,
             }}

@@ -27,6 +27,18 @@ export default function NewAgentPage() {
         description: values.description || undefined,
         voiceId: values.voiceId || undefined,
         systemPrompt: values.systemPrompt || undefined,
+        language: values.language || undefined,
+        greeting: values.greeting || undefined,
+        personality: values.personality || undefined,
+        speakingStyle: values.speakingStyle || undefined,
+        responseBehavior: values.responseBehavior || undefined,
+        interruptionSensitivity: values.interruptionSensitivity || undefined,
+        silenceTimeoutSeconds: values.silenceTimeoutSeconds
+          ? Number(values.silenceTimeoutSeconds)
+          : undefined,
+        maxCallDurationSeconds: values.maxCallDurationSeconds
+          ? Number(values.maxCallDurationSeconds)
+          : undefined,
       });
       if (values.status !== "draft" || values.isActive) {
         const { updateAgent } = await import("@/lib/api/services/agents");

@@ -97,7 +97,7 @@ jest.mock("@/lib/api/services/campaigns", () => ({
   listAgentTools: jest.fn(),
   listCampaignContacts: jest.fn(),
   listCampaignKnowledge: jest.fn(),
-  listLiveCalls: jest.fn(),
+  listLiveCalls: jest.fn().mockResolvedValue([]),
   updateCampaign: jest.fn(),
   setAgentTool: jest.fn(),
 }));

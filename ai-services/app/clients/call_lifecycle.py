@@ -93,6 +93,16 @@ class CallLifecycleClient(BackendClient):
             },
         )
 
+    async def upsert_voice_session(
+        self,
+        *,
+        tenant_id: str,
+        call_id: str,
+        **kwargs: Any,
+    ) -> None:
+        url = f"{self._base_url}/api/v1/internal/calls/{call_id}/voice-session"
+        await self._post(url, {"tenant_id": tenant_id, **kwargs})
+
     async def _post(self, url: str, body: dict[str, Any]) -> None:
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:

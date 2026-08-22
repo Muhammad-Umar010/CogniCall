@@ -1,4 +1,4 @@
-"""Realtime voice session engine — STT → AgentService → TTS with barge-in."""
+"""Realtime voice session engine — STT → orchestrator → TTS with barge-in."""
 
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ from app.core.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
-from app.providers.deepgram.live import DeepgramLiveTranscriber
 from app.providers.factory import get_llm_provider, get_stt_provider, get_tts_provider
+from app.providers.protocols import LiveSTTSession
 from app.services.agent_service import AgentService
 from app.services.conversation import ConversationStore
 from app.voice import protocol as P
+from app.voice.orchestrator import ConversationOrchestrator
 from app.voice.schemas import SessionStartPayload, VoiceErrorPayload, ws_message
 from app.voice.session_registry import VoiceSessionRecord, VoiceSessionRegistry
 
@@ -49,8 +50,12 @@ class RealtimeVoiceEngine:
         self._tenant_id = tenant_id
         self._user_id = user_id
         self._send = send
-        self._agent = agent_service or AgentService()
         self._conversations = conversation_store or ConversationStore()
+        self._agent = agent_service or AgentService(conversation_store=self._conversations)
+        self._orchestrator = ConversationOrchestrator(
+            agent_service=self._agent,
+            conversation_store=self._conversations,
+        )
         self._registry = session_registry or VoiceSessionRegistry()
         self._backend = backend_client or BackendClient()
         self._call_lifecycle = call_lifecycle or CallLifecycleClient()
@@ -73,9 +78,21 @@ class RealtimeVoiceEngine:
         self._use_live_stt = False
         self._live_final_text: str | None = None
         self._transcript_sequence = 0
+        self._last_final_transcript: str | None = None
+        self._greeting: str | None = None
+        self._language = "en"
+        self._silence_timeout = settings.VOICE_SILENCE_TIMEOUT_SECONDS
+        self._max_call_seconds = settings.VOICE_DEFAULT_MAX_CALL_SECONDS
+        self._interruption_sensitivity = "medium"
+        self._conversation_state = "connected"
+        self._turn_index = 0
+        self._interruption_count = 0
+        self._speaking = False
+        self._started_monotonic = time.monotonic()
+        self._voice_config: dict[str, Any] = {}
 
         self._audio_buffer = bytearray()
-        self._live_stt: DeepgramLiveTranscriber | None = None
+        self._live_stt: LiveSTTSession | None = None
         self._stt_task: asyncio.Task | None = None
         self._turn_task: asyncio.Task | None = None
         self._tts_cancel = asyncio.Event()
@@ -105,6 +122,37 @@ class RealtimeVoiceEngine:
         payload = VoiceErrorPayload(code=code, message=message, provider=provider)
         await self._send(ws_message(P.ERROR, **payload.model_dump()))
 
+    async def _set_state(self, state: str) -> None:
+        self._conversation_state = state
+        if self._session_id:
+            record = VoiceSessionRecord(
+                session_id=self._session_id,
+                tenant_id=self._tenant_id,
+                user_id=self._user_id,
+                agent_id=self._agent_id or "",
+                call_id=self._call_id,
+                campaign_id=self._campaign_id,
+                conversation_id=self._conversation_id,
+                conversation_state=state,
+                turn_index=self._turn_index,
+                interruption_count=self._interruption_count,
+            )
+            await self._registry.register(record, ttl_seconds=settings.VOICE_SESSION_TTL_SECONDS)
+        if self._call_id:
+            await self._call_lifecycle.upsert_voice_session(
+                tenant_id=self._tenant_id,
+                call_id=self._call_id,
+                session_key=self._session_id,
+                conversation_id=self._conversation_id,
+                conversation_state=state,
+                turn_index=self._turn_index,
+                interruption_count=self._interruption_count,
+                voice_config=self._voice_config,
+            )
+
+    def _duration_exceeded(self) -> bool:
+        return (time.monotonic() - self._started_monotonic) > float(self._max_call_seconds)
+
     async def start_session(self, payload: SessionStartPayload) -> None:
         t0 = time.monotonic()
         try:
@@ -129,6 +177,22 @@ class RealtimeVoiceEngine:
         self._fallback_enabled = bool(agent_info.get("fallback_enabled"))
         self._guardrails = agent_info.get("guardrails") or {}
         self._max_tool_calls = int(agent_info.get("max_tool_calls") or self._guardrails.get("max_tool_calls") or 5)
+        self._greeting = agent_info.get("greeting")
+        self._language = agent_info.get("language") or "en"
+        self._interruption_sensitivity = str(agent_info.get("interruption_sensitivity") or "medium")
+        silence = agent_info.get("silence_timeout_seconds")
+        self._silence_timeout = float(silence or settings.VOICE_SILENCE_TIMEOUT_SECONDS)
+        self._max_call_seconds = int(
+            agent_info.get("max_call_seconds") or settings.VOICE_DEFAULT_MAX_CALL_SECONDS
+        )
+        self._voice_config = {
+            "voice_id": self._voice_id,
+            "language": self._language,
+            "greeting": self._greeting,
+            "interruption_sensitivity": self._interruption_sensitivity,
+            "silence_timeout_seconds": self._silence_timeout,
+            "max_call_seconds": self._max_call_seconds,
+        }
         self._content_type = payload.content_type
         self._tts_output_format = payload.tts_output_format
         system_prompt = payload.system_prompt or agent_info.get("system_prompt") or ""
@@ -146,12 +210,25 @@ class RealtimeVoiceEngine:
         )
         self._conversation_id = meta.conversation_id
         self._session_id = str(uuid.uuid4())
+        self._started_monotonic = time.monotonic()
 
         if self._call_id and self._conversation_id:
             await self._call_lifecycle.link_conversation(
                 tenant_id=self._tenant_id,
                 call_id=self._call_id,
                 conversation_id=self._conversation_id,
+            )
+            await self._call_lifecycle.emit_event(
+                tenant_id=self._tenant_id,
+                call_id=self._call_id,
+                event_type="call.session.created",
+                payload={"agent_id": self._agent_id, "conversation_id": self._conversation_id},
+            )
+            await self._call_lifecycle.emit_event(
+                tenant_id=self._tenant_id,
+                call_id=self._call_id,
+                event_type="call.connected",
+                payload={"agent_id": self._agent_id},
             )
             await self._call_lifecycle.emit_event(
                 tenant_id=self._tenant_id,
@@ -166,9 +243,14 @@ class RealtimeVoiceEngine:
                 tenant_id=self._tenant_id,
                 user_id=self._user_id,
                 agent_id=self._agent_id,
+                call_id=self._call_id,
+                campaign_id=self._campaign_id,
+                conversation_id=self._conversation_id,
+                conversation_state="connected",
             ),
             ttl_seconds=settings.VOICE_SESSION_TTL_SECONDS,
         )
+        await self._set_state("connected")
 
         missing = self._missing_providers()
         status = "ready" if not missing else "pending_configuration"
@@ -182,6 +264,10 @@ class RealtimeVoiceEngine:
             )
         )
         self._metrics["session_start_ms"] = (time.monotonic() - t0) * 1000
+        if not missing and self._greeting:
+            await self._speak_text(self._greeting, state="greeting")
+        else:
+            await self._set_state("listening")
 
     async def handle_audio_input(self, data_b64: str) -> None:
         if not self._session_id:
@@ -198,16 +284,35 @@ class RealtimeVoiceEngine:
 
         self._audio_buffer.extend(chunk)
 
-        if self._stt.provider_name == "deepgram" and self._stt.is_configured() and self._live_stt is None:
+        if self._stt.is_configured() and self._live_stt is None:
             await self._start_live_stt()
-            self._use_live_stt = True
+            self._use_live_stt = self._live_stt is not None
         if self._live_stt:
             await self._live_stt.send_audio(chunk)
 
     async def _start_live_stt(self) -> None:
-        self._live_stt = DeepgramLiveTranscriber(content_type=self._content_type)
-        await self._live_stt.start()
-        self._stt_task = asyncio.create_task(self._forward_stt_events())
+        try:
+            self._live_stt = await self._stt.start_live(
+                language=self._language,
+                content_type=self._content_type,
+            )
+        except ProviderNotConfiguredError:
+            self._live_stt = None
+            return
+        except Exception as exc:
+            logger.warning("Live STT start failed: %s", exc)
+            self._live_stt = None
+            return
+        if self._live_stt:
+            self._stt_task = asyncio.create_task(self._forward_stt_events())
+
+    def _should_interrupt(self, text: str) -> bool:
+        words = len(text.split())
+        if self._interruption_sensitivity == "low":
+            return words >= 4
+        if self._interruption_sensitivity == "high":
+            return words >= 1
+        return words >= 2
 
     async def _forward_stt_events(self) -> None:
         if not self._live_stt:
@@ -216,13 +321,24 @@ class RealtimeVoiceEngine:
             async for text, is_final in self._live_stt.events():
                 if self._closed:
                     break
+                if not text.strip():
+                    continue
                 if is_final:
+                    if text.strip() == (self._last_final_transcript or ""):
+                        continue
+                    self._last_final_transcript = text.strip()
                     self._live_final_text = text
                     await self._send(ws_message(P.TRANSCRIPT_FINAL, text=text))
                     if self._call_id:
                         await self._persist_transcript(speaker="caller", role="user", text=text, is_final=True)
+                        await self._emit_call_event(
+                            "call.transcript.final",
+                            {"speaker": "caller", "text": text},
+                        )
                     if "first_transcript_ms" not in self._metrics:
                         self._metrics["first_transcript_ms"] = time.monotonic() * 1000
+                    if self._speaking:
+                        await self.handle_barge_in(preserve_audio=True)
                 else:
                     await self._send(ws_message(P.TRANSCRIPT_PARTIAL, text=text))
                     if self._call_id:
@@ -233,6 +349,8 @@ class RealtimeVoiceEngine:
                             payload={"speaker": "caller", "text": text},
                             dedup_key=f"partial:{self._session_id}:{hash(text) % 100000}",
                         )
+                    if self._speaking and self._should_interrupt(text):
+                        await self.handle_barge_in(preserve_audio=True)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -288,8 +406,12 @@ class RealtimeVoiceEngine:
         if not self._session_id or not self._conversation_id:
             await self._emit_error("NO_SESSION", "No active session")
             return
-        if self._turn_task and not self._turn_task.done():
-            await self.handle_barge_in()
+        if self._duration_exceeded():
+            await self._emit_error("CALL_DURATION_EXCEEDED", "Maximum call duration reached")
+            await self.end_session()
+            return
+        if self._turn_task and not self._turn_task.done() and self._speaking:
+            await self.handle_barge_in(preserve_audio=True)
         self._turn_task = asyncio.create_task(self._run_turn_with_timeout())
 
     async def _run_turn_with_timeout(self) -> None:
@@ -303,8 +425,10 @@ class RealtimeVoiceEngine:
             if self._call_id:
                 await self._emit_call_event("call.error", {"code": "TURN_TIMEOUT"})
 
-    async def handle_barge_in(self, *, send_ack: bool = True) -> None:
+    async def handle_barge_in(self, *, send_ack: bool = True, preserve_audio: bool = False) -> None:
         self._tts_cancel.set()
+        self._speaking = False
+        self._interruption_count += 1
         if self._turn_task and not self._turn_task.done():
             self._turn_task.cancel()
             try:
@@ -313,11 +437,49 @@ class RealtimeVoiceEngine:
                 pass
         self._turn_task = None
         self._tts_cancel = asyncio.Event()
-        self._audio_buffer.clear()
-        self._live_final_text = None
-        await self._stop_live_stt()
+        if not preserve_audio:
+            self._audio_buffer.clear()
+            self._live_final_text = None
+            await self._stop_live_stt()
+        await self._set_state("interrupted")
+        await self._emit_call_event("call.ai.interrupted", {"count": self._interruption_count})
         if send_ack:
-            await self._send(ws_message("barge_in.ack", session_id=self._session_id))
+            await self._send(ws_message(P.BARGE_IN_ACK, session_id=self._session_id))
+            await self._send(ws_message(P.AUDIO_CLEAR, session_id=self._session_id))
+
+    async def _speak_text(self, text: str, *, state: str = "speaking") -> None:
+        if not text.strip() or not self._tts.is_configured():
+            return
+        await self._set_state(state)
+        self._speaking = True
+        self._tts_cancel.clear()
+        await self._emit_call_event("call.ai.speaking", {"text_length": len(text)})
+        tts_content_type = "audio/basic" if self._tts_output_format == "ulaw_8000" else "audio/mpeg"
+        try:
+            async for chunk in self._tts.synthesize_stream(
+                text,
+                voice_id=self._voice_id,
+                language=self._language,
+                output_format=self._tts_output_format,
+            ):
+                if self._tts_cancel.is_set():
+                    break
+                if chunk.chunk_type == "audio" and chunk.content:
+                    audio_b64 = base64.b64encode(bytes(chunk.content)).decode("ascii")
+                    await self._send(
+                        ws_message(
+                            P.AUDIO_OUTPUT,
+                            data=audio_b64,
+                            content_type=tts_content_type,
+                            is_final=chunk.is_final,
+                        )
+                    )
+        except ProviderNotConfiguredError as exc:
+            await self._emit_error(exc.code, exc.message, exc.provider)
+        finally:
+            self._speaking = False
+            if not self._tts_cancel.is_set():
+                await self._set_state("listening")
 
     async def _process_turn(self) -> None:
         t_turn = time.monotonic()
@@ -326,6 +488,7 @@ class RealtimeVoiceEngine:
         self._audio_buffer.clear()
         live_final = self._live_final_text
         self._live_final_text = None
+        self._turn_index += 1
 
         try:
             if not self._stt.is_configured():
@@ -341,11 +504,12 @@ class RealtimeVoiceEngine:
                 await asyncio.sleep(0.2)
                 if live_final:
                     transcript = live_final.strip()
-            if not transcript and audio and not self._use_live_stt:
-                result = await self._stt.transcribe(audio, content_type=self._content_type)
-                transcript = (result.text or "").strip()
-            elif not transcript and audio and self._use_live_stt:
-                result = await self._stt.transcribe(audio, content_type=self._content_type)
+            if not transcript and audio:
+                result = await self._stt.transcribe(
+                    audio,
+                    language=self._language,
+                    content_type=self._content_type,
+                )
                 transcript = (result.text or "").strip()
 
             await self._stop_live_stt()
@@ -353,20 +517,28 @@ class RealtimeVoiceEngine:
 
             if not transcript:
                 await self._send(ws_message(P.RESPONSE_END, conversation_id=self._conversation_id))
+                await self._set_state("listening")
                 return
+            if transcript == (self._last_final_transcript or "") and live_final is None:
+                await self._send(ws_message(P.RESPONSE_END, conversation_id=self._conversation_id))
+                return
+            self._last_final_transcript = transcript
 
             if not live_final:
                 await self._send(ws_message(P.TRANSCRIPT_FINAL, text=transcript))
                 await self._persist_transcript(speaker="caller", role="user", text=transcript)
+                await self._emit_call_event("call.transcript.final", {"speaker": "caller", "text": transcript})
             if "first_transcript_ms" not in self._metrics:
                 self._metrics["first_transcript_ms"] = (time.monotonic() - t_turn) * 1000
 
+            await self._set_state("thinking")
             await self._emit_call_event("call.agent.thinking", {"agent_id": self._agent_id})
+            await self._emit_call_event("call.ai.thinking", {"agent_id": self._agent_id})
             await self._send(ws_message(P.RESPONSE_START, conversation_id=self._conversation_id))
             t_llm = time.monotonic()
             response_text = ""
 
-            async for event in self._agent.execute_turn_stream(
+            async for event in self._orchestrator.run_turn_stream(
                 user_message=transcript,
                 conversation_id=self._conversation_id,
                 agent_id=self._agent_id,
@@ -388,6 +560,7 @@ class RealtimeVoiceEngine:
                     response_text += event["delta"]
                     await self._send(ws_message(P.RESPONSE_TEXT_DELTA, delta=event["delta"]))
                 elif event["type"] == "tool_start":
+                    await self._set_state("tool_execution")
                     await self._emit_call_event(
                         "call.tool.started",
                         {"name": event["name"], "tool_call_id": event["tool_call_id"]},
@@ -396,14 +569,20 @@ class RealtimeVoiceEngine:
                         ws_message(P.TOOL_START, name=event["name"], tool_call_id=event["tool_call_id"])
                     )
                 elif event["type"] == "tool_result":
+                    failed = bool(event.get("error"))
                     await self._emit_call_event(
-                        "call.tool.completed",
+                        "call.tool.failed" if failed else "call.tool.completed",
                         {
                             "name": event["name"],
                             "tool_call_id": event["tool_call_id"],
                             "error": event.get("error"),
                         },
                     )
+                    if str(event.get("name", "")).startswith("crm"):
+                        await self._emit_call_event(
+                            "call.crm.updated",
+                            {"name": event["name"], "error": event.get("error")},
+                        )
                     await self._send(
                         ws_message(
                             P.TOOL_RESULT,
@@ -418,34 +597,13 @@ class RealtimeVoiceEngine:
 
             if self._tts_cancel.is_set() or not response_text.strip():
                 await self._send(ws_message(P.RESPONSE_END, conversation_id=self._conversation_id))
+                await self._set_state("listening")
                 return
 
             await self._persist_transcript(speaker="assistant", role="assistant", text=response_text)
             await self._emit_call_event("call.agent.response", {"text_length": len(response_text)})
-
-            t_tts = time.monotonic()
             await self._emit_call_event("call.audio.started", {})
-            tts_content_type = "audio/basic" if self._tts_output_format == "ulaw_8000" else "audio/mpeg"
-            async for chunk in self._tts.synthesize_stream(
-                response_text,
-                voice_id=self._voice_id,
-                output_format=self._tts_output_format,
-            ):
-                if self._tts_cancel.is_set():
-                    break
-                if chunk.chunk_type == "audio" and chunk.content:
-                    if "first_audio_chunk_ms" not in self._metrics:
-                        self._metrics["first_audio_chunk_ms"] = (time.monotonic() - t_tts) * 1000
-                    audio_b64 = base64.b64encode(bytes(chunk.content)).decode("ascii")
-                    await self._send(
-                        ws_message(
-                            P.AUDIO_OUTPUT,
-                            data=audio_b64,
-                            content_type=tts_content_type,
-                            is_final=chunk.is_final,
-                        )
-                    )
-
+            await self._speak_text(response_text, state="speaking")
             await self._emit_call_event("call.audio.completed", {})
             self._metrics["total_response_ms"] = (time.monotonic() - t_turn) * 1000
             await self._send(ws_message(P.RESPONSE_END, conversation_id=self._conversation_id))
@@ -477,6 +635,14 @@ class RealtimeVoiceEngine:
                 event_type="call.media.ended",
                 payload={"session_id": self._session_id},
             )
+            await self._call_lifecycle.upsert_voice_session(
+                tenant_id=self._tenant_id,
+                call_id=self._call_id,
+                session_key=self._session_id,
+                conversation_id=self._conversation_id,
+                conversation_state="completed",
+                ended=True,
+            )
             await self._finalize_call_once(status="completed")
         if self._conversation_id:
             try:
@@ -503,12 +669,25 @@ class RealtimeVoiceEngine:
     async def cleanup(self) -> None:
         if self._closed:
             return
-        await self.handle_barge_in(send_ack=False)
-        if self._call_id and not self._finalized:
-            await self._finalize_call_once(status="completed")
-        if self._session_id:
-            await self._registry.delete(self._session_id)
-        self._closed = True
+        self._tts_cancel.set()
+        self._speaking = False
+        if self._turn_task and not self._turn_task.done():
+            self._turn_task.cancel()
+            try:
+                await self._turn_task
+            except asyncio.CancelledError:
+                pass
+        await self._stop_live_stt()
+        try:
+            if self._call_id and not self._finalized:
+                await self._finalize_call_once(status="completed")
+        finally:
+            if self._session_id:
+                try:
+                    await self._registry.delete(self._session_id)
+                except Exception:
+                    logger.debug("Voice session registry delete skipped")
+            self._closed = True
 
     async def verify_session_access(self, session_id: str) -> None:
         await self._registry.verify_owner(session_id, self._tenant_id)

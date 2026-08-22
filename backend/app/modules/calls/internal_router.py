@@ -59,6 +59,20 @@ class ConversationLinkRequest(BaseModel):
     conversation_id: str
 
 
+class VoiceSessionUpsertRequest(BaseModel):
+    tenant_id: UUID
+    session_key: str | None = None
+    conversation_id: str | None = None
+    conversation_state: str | None = None
+    provider: str | None = None
+    provider_stream_sid: str | None = None
+    turn_index: int | None = None
+    interruption_count: int | None = None
+    error_state: str | None = None
+    voice_config: dict[str, Any] | None = None
+    ended: bool = False
+
+
 async def _get_call_for_tenant(db: DbSession, call_id: UUID, tenant_id: UUID) -> Call:
     repo = TelephonyCallRepository(db)
     call = await repo.get_by_id(call_id)
@@ -178,6 +192,7 @@ async def internal_finalize_call(
 ) -> None:
     call = await _get_call_for_tenant(db, call_id, body.tenant_id)
     now = datetime.now(UTC)
+    was_terminal = call.status in TERMINAL_STATUSES
 
     if body.conversation_id:
         call.conversation_id = body.conversation_id
@@ -192,13 +207,14 @@ async def internal_finalize_call(
         call.ended_at = now
         if call.started_at:
             call.duration_seconds = max(0, int((now - call.started_at).total_seconds()))
+        call.conversation_state = call.status
 
     if call.status == "completed" and not call.is_practice and not call.resolution_outcome:
         call.resolution_outcome = "unresolved"
     if call.status == "failed" and not call.resolution_outcome:
         call.resolution_outcome = "technical_failure"
 
-    if call.campaign_id and call.status in TERMINAL_STATUSES:
+    if call.campaign_id and call.status in TERMINAL_STATUSES and not was_terminal:
         from app.models import Campaign, CampaignContact
         from app.modules.campaigns.dispositions import map_disposition
         from app.modules.campaigns.events import emit_campaign_event
@@ -287,6 +303,15 @@ async def internal_finalize_call(
                 "status": call.status,
             },
         )
+    if call.disposition:
+        await emit_call_event(
+            db,
+            tenant_id=body.tenant_id,
+            call_id=call_id,
+            event_type="call.dispositioned",
+            payload={"disposition": call.disposition, "status": call.status},
+            dedup_key=f"disposition:{call.id}:{call.disposition}",
+        )
 
     await db.commit()
 
@@ -297,3 +322,86 @@ async def internal_finalize_call(
         existing = await IntelligenceRepository(db, body.tenant_id).get_by_call_id(call_id)
         if existing is None or existing.processing_status not in ("completed", "processing"):
             await _process_call_intelligence(call_id, body.tenant_id)
+
+
+@router.post(
+    "/calls/{call_id}/voice-session",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def internal_upsert_voice_session(
+    call_id: UUID,
+    body: VoiceSessionUpsertRequest,
+    db: DbSession,
+) -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.models import VoiceSession
+
+    call = await _get_call_for_tenant(db, call_id, body.tenant_id)
+    result = await db.execute(
+        select(VoiceSession).where(
+            VoiceSession.tenant_id == body.tenant_id,
+            VoiceSession.call_id == call_id,
+        )
+    )
+    session = result.scalar_one_or_none()
+    now = datetime.now(UTC)
+    if session is None:
+        session = VoiceSession(
+            tenant_id=body.tenant_id,
+            call_id=call_id,
+            agent_id=call.agent_id,
+            campaign_id=call.campaign_id,
+            contact_id=call.contact_id,
+            conversation_id=body.conversation_id or call.conversation_id,
+            provider=body.provider or call.provider,
+            provider_stream_sid=body.provider_stream_sid,
+            session_key=body.session_key,
+            conversation_state=body.conversation_state or "connected",
+            turn_index=body.turn_index or 0,
+            interruption_count=body.interruption_count or 0,
+            error_state=body.error_state,
+            voice_config=body.voice_config,
+        )
+        db.add(session)
+        await emit_call_event(
+            db,
+            tenant_id=body.tenant_id,
+            call_id=call_id,
+            event_type="call.session.created",
+            payload={"conversation_id": session.conversation_id, "state": session.conversation_state},
+            dedup_key=f"session.created:{call_id}",
+        )
+    else:
+        if body.conversation_id:
+            session.conversation_id = body.conversation_id
+        if body.conversation_state:
+            session.conversation_state = body.conversation_state
+        if body.provider:
+            session.provider = body.provider
+        if body.provider_stream_sid:
+            session.provider_stream_sid = body.provider_stream_sid
+        if body.session_key:
+            session.session_key = body.session_key
+        if body.turn_index is not None:
+            session.turn_index = body.turn_index
+        if body.interruption_count is not None:
+            session.interruption_count = body.interruption_count
+        if body.error_state is not None:
+            session.error_state = body.error_state
+        if body.voice_config is not None:
+            session.voice_config = body.voice_config
+        session.updated_at = now
+        if body.ended:
+            session.ended_at = session.ended_at or now
+
+    if body.conversation_state:
+        call.conversation_state = body.conversation_state
+    if body.conversation_id:
+        call.conversation_id = body.conversation_id
+    await db.flush()
+    await db.commit()
+

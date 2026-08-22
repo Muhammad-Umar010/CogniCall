@@ -21,6 +21,11 @@ export interface Agent {
   phoneNumber?: string;
   status: "draft" | "active" | "paused" | "archived" | "pending_telephony";
   isActive: boolean;
+  language?: string;
+  greeting?: string;
+  personality?: string;
+  conversationStyle?: string;
+  operatingConfig?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }
@@ -37,7 +42,10 @@ export interface Call {
     | "in_progress"
     | "completed"
     | "failed"
-    | "cancelled";
+    | "cancelled"
+    | "voicemail"
+    | "no_answer"
+    | "disconnected";
   phoneNumber?: string;
   fromNumber?: string;
   toNumber?: string;
@@ -53,6 +61,9 @@ export interface Call {
   endedAt?: string;
   queuedAt?: string;
   createdAt: string;
+  disposition?: string;
+  conversationState?: string;
+  answeredBy?: string;
 }
 
 export interface SubscriptionPlan {

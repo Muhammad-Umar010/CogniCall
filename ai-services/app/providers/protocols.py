@@ -63,6 +63,22 @@ class StreamChunk:
     chunk_type: str = "text"
 
 
+class LiveSTTSession(ABC):
+    """Streaming speech-to-text session bound to a single voice turn/call."""
+
+    @abstractmethod
+    async def send_audio(self, chunk: bytes) -> None: ...
+
+    async def flush(self) -> None:
+        return None
+
+    @abstractmethod
+    def events(self) -> AsyncGenerator[tuple[str, bool], None]: ...
+
+    @abstractmethod
+    async def close(self) -> None: ...
+
+
 class LLMProvider(ABC):
     @property
     @abstractmethod
@@ -129,6 +145,15 @@ class STTProvider(ABC):
         if False:
             yield  # pragma: no cover
 
+    async def start_live(
+        self,
+        *,
+        language: str = "en",
+        content_type: str = "audio/wav",
+    ) -> "LiveSTTSession | None":
+        """Optional live STT session. None when the provider has no streaming endpoint."""
+        return None
+
 
 class TTSProvider(ABC):
     @property
@@ -152,9 +177,12 @@ class TTSProvider(ABC):
         text: str,
         *,
         voice_id: str | None = None,
+        language: str = "en",
+        output_format: str | None = None,
+        cancel_event: Any | None = None,
     ) -> AsyncGenerator[StreamChunk, None]:
-        """Optional streaming TTS."""
-        result = await self.synthesize(text, voice_id=voice_id)
+        """Optional streaming TTS. Implementations should stop when cancel_event is set."""
+        result = await self.synthesize(text, voice_id=voice_id, language=language)
         yield StreamChunk(content=result.audio, is_final=True, chunk_type="audio")
         if False:
             yield  # pragma: no cover

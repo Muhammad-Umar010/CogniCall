@@ -21,6 +21,7 @@ class CallStatusEvent:
     status: str
     duration_seconds: int | None = None
     failure_reason: str | None = None
+    answered_by: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
 
 

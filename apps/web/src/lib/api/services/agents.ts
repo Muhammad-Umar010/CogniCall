@@ -9,6 +9,16 @@ export interface AgentCreatePayload {
   description?: string;
   voiceId?: string;
   systemPrompt?: string;
+  language?: string;
+  greeting?: string;
+  personality?: string;
+  conversationStyle?: string;
+  speakingStyle?: string;
+  responseBehavior?: string;
+  interruptionSensitivity?: string;
+  silenceTimeoutSeconds?: number;
+  maxCallDurationSeconds?: number;
+  operatingConfig?: Record<string, unknown>;
 }
 
 export interface AgentUpdatePayload extends Partial<AgentCreatePayload> {

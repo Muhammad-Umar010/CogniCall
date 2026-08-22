@@ -183,6 +183,7 @@ class MockTTSProvider(TTSProvider):
         text: str,
         *,
         voice_id: str | None = None,
+        language: str = "en",
         output_format: str | None = None,
     ):
         from app.providers.protocols import StreamChunk

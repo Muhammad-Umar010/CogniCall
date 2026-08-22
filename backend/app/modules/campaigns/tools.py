@@ -774,9 +774,27 @@ async def build_agent_runtime(
         "do not contain the answer, say you do not have that information and record the reason."
     )
 
+    language = (snapshot or {}).get("language") or agent.language
+    operating_config = dict((snapshot or {}).get("operating_config") or agent.operating_config or {})
+    speaking_style = (
+        operating_config.get("speaking_style")
+        or (snapshot or {}).get("conversation_style")
+        or agent.conversation_style
+    )
+    if speaking_style:
+        prompt_parts.append(f"Speaking style: {speaking_style}")
+    response_behavior = operating_config.get("response_behavior")
+    if response_behavior:
+        prompt_parts.append(f"Response behavior: {response_behavior}")
+    silence_timeout = operating_config.get("silence_timeout_seconds")
+    interruption_sensitivity = operating_config.get("interruption_sensitivity") or "medium"
     max_tool_calls = int(guardrails.get("max_tool_calls") or 5)
     max_call_seconds = (
-        campaign.max_call_seconds if campaign and campaign.max_call_seconds else guardrails.get("max_call_seconds") or 600
+        campaign.max_call_seconds
+        if campaign and campaign.max_call_seconds
+        else operating_config.get("max_call_duration_seconds")
+        or guardrails.get("max_call_seconds")
+        or 600
     )
 
     return {
@@ -789,8 +807,13 @@ async def build_agent_runtime(
         "phone_number": agent.phone_number,
         "is_active": agent.is_active,
         "status": agent.status,
-        "language": agent.language,
+        "language": language,
         "greeting": greeting,
+        "speaking_style": speaking_style,
+        "response_behavior": response_behavior,
+        "interruption_sensitivity": interruption_sensitivity,
+        "silence_timeout_seconds": silence_timeout,
+        "operating_config": operating_config,
         "campaign_id": str(campaign.id) if campaign else None,
         "campaign_name": campaign.name if campaign else None,
         "fallback_enabled": fallback_enabled,

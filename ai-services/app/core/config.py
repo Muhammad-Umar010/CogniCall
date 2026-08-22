@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Voice engine
     VOICE_SESSION_TTL_SECONDS: int = 3600
     VOICE_TURN_TIMEOUT_SECONDS: float = 120.0
+    VOICE_SILENCE_TIMEOUT_SECONDS: float = 1.2
+    VOICE_DEFAULT_MAX_CALL_SECONDS: int = 600
+    CONVERSATION_SUMMARY_KEEP_MESSAGES: int = 16
 
     # Provider credentials
     OPENAI_API_KEY: str = ""

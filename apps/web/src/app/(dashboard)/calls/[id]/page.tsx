@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAsyncQuery } from "@/hooks/use-async-query";
 import { useCallEvents, type CallWebSocketEvent } from "@/hooks/use-call-events";
-import { getCall, getCallRecording, getCallTranscript } from "@/lib/api/services/calls";
+import { getCall, getCallEvents, getCallRecording, getCallTranscript } from "@/lib/api/services/calls";
 import {
   downloadCallRecording,
   getCallIntelligence,
@@ -36,6 +36,7 @@ interface CallDetailData {
   recording: Awaited<ReturnType<typeof getCallRecording>> | null;
   intelligence: CallIntelligence | null;
   crm: CallCrm | null;
+  events: Awaited<ReturnType<typeof getCallEvents>>;
   transcriptPending: boolean;
   recordingPending: boolean;
   intelligencePending: boolean;
@@ -74,6 +75,7 @@ export default function CallDetailPage() {
       let recordingPending = false;
       let intelligencePending = false;
       let crmPending = false;
+      let events: CallDetailData["events"] = [];
 
       try {
         transcript = await getCallTranscript(token, id);
@@ -99,12 +101,19 @@ export default function CallDetailPage() {
         if (err instanceof BackendNotImplementedError) crmPending = true;
       }
 
+      try {
+        events = await getCallEvents(token, id);
+      } catch {
+        events = [];
+      }
+
       return {
         call,
         transcript,
         recording,
         intelligence: intel,
         crm: crmData,
+        events,
         transcriptPending,
         recordingPending,
         intelligencePending,
@@ -300,6 +309,12 @@ export default function CallDetailPage() {
                 Intelligence: {intelligence.processingStatus.replace(/_/g, " ")}
               </Badge>
             )}
+            {displayCall.disposition && (
+              <Badge variant="secondary">Disposition: {displayCall.disposition}</Badge>
+            )}
+            {displayCall.conversationState && (
+              <Badge variant="outline">{displayCall.conversationState.replace(/_/g, " ")}</Badge>
+            )}
           </div>
 
           {displayCall.failureReason && (
@@ -402,6 +417,28 @@ export default function CallDetailPage() {
               </CardContent>
             </Card>
           </div>
+
+          {data.events.length > 0 && (
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>Call timeline</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {data.events.map((event) => (
+                  <div key={event.id} className="text-sm">
+                    <span className="font-medium">{event.eventType}</span>
+                    <span className="ml-2 text-muted-foreground">{event.createdAt}</span>
+                    {event.payload?.name != null && (
+                      <span className="ml-2 text-muted-foreground">tool {String(event.payload.name)}</span>
+                    )}
+                    {event.payload?.error != null && (
+                      <span className="ml-2 text-destructive">{String(event.payload.error)}</span>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
     </div>
