@@ -14,3 +14,10 @@ def test_api_v1_agents_requires_auth(client):
 def test_api_v1_billing_requires_auth(client):
     response = client.get("/api/v1/billing/plans")
     assert response.status_code == 401
+
+
+def test_api_v1_operations_requires_auth(client):
+    response = client.get("/api/v1/operations/overview")
+    assert response.status_code == 401
+    response = client.get("/api/v1/optimization/recommendations")
+    assert response.status_code == 401

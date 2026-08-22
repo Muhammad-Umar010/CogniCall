@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     MAX_CONVERSATION_MESSAGES: int = 50
     CONVERSATION_TTL_SECONDS: int = 3600
 
+    LLM_FALLBACK_PROVIDER: str = ""
+    LLM_FALLBACK_API_KEY: str = ""
+    STT_FALLBACK_PROVIDER: str = ""
+    STT_FALLBACK_API_KEY: str = ""
+    TTS_FALLBACK_PROVIDER: str = ""
+    TTS_FALLBACK_API_KEY: str = ""
+    RESPONSE_QUALITY_EVALUATOR_ENABLED: bool = False
+    PROVIDER_RETRY_ATTEMPTS: int = 2
+
     @property
     def prompts_path(self) -> Path:
         if self.PROMPTS_DIR:

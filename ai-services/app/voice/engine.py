@@ -14,6 +14,7 @@ from app.clients.call_lifecycle import CallLifecycleClient
 from app.core.config import settings
 from app.core.exceptions import (
     AIServiceError,
+    ConversationNotFoundError,
     ProviderNotConfiguredError,
     UnauthorizedError,
     ValidationError,
@@ -90,6 +91,10 @@ class RealtimeVoiceEngine:
         self._speaking = False
         self._started_monotonic = time.monotonic()
         self._voice_config: dict[str, Any] = {}
+        self._facts: dict[str, str] = {}
+        self._retry_state: dict[str, Any] = {"count": 0}
+        self._recovery_status: str | None = None
+        self._last_ai_response: str | None = None
 
         self._audio_buffer = bytearray()
         self._live_stt: LiveSTTSession | None = None
@@ -136,6 +141,14 @@ class RealtimeVoiceEngine:
                 conversation_state=state,
                 turn_index=self._turn_index,
                 interruption_count=self._interruption_count,
+                recovery_status=self._recovery_status,
+                facts=self._facts,
+                retry_state=self._retry_state,
+                active_providers={
+                    "stt": getattr(self._stt, "last_provider", None) or self._stt.provider_name,
+                    "tts": getattr(self._tts, "last_provider", None) or self._tts.provider_name,
+                    "llm": getattr(self._llm, "last_provider", None) or self._llm.provider_name,
+                },
             )
             await self._registry.register(record, ttl_seconds=settings.VOICE_SESSION_TTL_SECONDS)
         if self._call_id:
@@ -148,6 +161,19 @@ class RealtimeVoiceEngine:
                 turn_index=self._turn_index,
                 interruption_count=self._interruption_count,
                 voice_config=self._voice_config,
+                recovery_status=self._recovery_status,
+                facts=self._facts or None,
+                retry_state=self._retry_state,
+                provider_state={
+                    "stt": getattr(self._stt, "last_provider", None) or self._stt.provider_name,
+                    "tts": getattr(self._tts, "last_provider", None) or self._tts.provider_name,
+                    "llm": getattr(self._llm, "last_provider", None) or self._llm.provider_name,
+                },
+                active_providers={
+                    "stt": getattr(self._stt, "last_provider", None) or self._stt.provider_name,
+                    "tts": getattr(self._tts, "last_provider", None) or self._tts.provider_name,
+                    "llm": getattr(self._llm, "last_provider", None) or self._llm.provider_name,
+                },
             )
 
     def _duration_exceeded(self) -> bool:
@@ -197,18 +223,49 @@ class RealtimeVoiceEngine:
         self._tts_output_format = payload.tts_output_format
         system_prompt = payload.system_prompt or agent_info.get("system_prompt") or ""
 
-        meta = await self._conversations.create(
-            agent_id=self._agent_id,
-            call_id=payload.call_id,
-            tenant_id=self._tenant_id,
-            system_prompt=system_prompt,
-            voice_id=self._voice_id,
-            campaign_id=self._campaign_id,
-            authorized_tools=self._authorized_tools,
-            knowledge_document_ids=self._knowledge_document_ids,
-            fallback_enabled=self._fallback_enabled,
-        )
-        self._conversation_id = meta.conversation_id
+        recovered = False
+        checkpoint: dict[str, Any] | None = None
+        resume_id = payload.conversation_id
+        if self._call_id:
+            checkpoint = await self._call_lifecycle.get_voice_session(
+                tenant_id=self._tenant_id,
+                call_id=self._call_id,
+            )
+            if checkpoint and checkpoint.get("found"):
+                resume_id = resume_id or checkpoint.get("conversation_id")
+        if resume_id:
+            try:
+                meta = await self._conversations.get_metadata(resume_id)
+                if meta.tenant_id and meta.tenant_id != self._tenant_id:
+                    raise ConversationNotFoundError(resume_id)
+                self._conversation_id = resume_id
+                self._facts = dict(meta.facts or (checkpoint or {}).get("facts") or {})
+                self._turn_index = int((checkpoint or {}).get("turn_index") or 0)
+                self._interruption_count = int((checkpoint or {}).get("interruption_count") or 0)
+                self._recovery_status = "recovered"
+                recovered = True
+            except ConversationNotFoundError:
+                recovered = False
+        if not recovered:
+            meta = await self._conversations.create(
+                agent_id=self._agent_id,
+                call_id=payload.call_id,
+                tenant_id=self._tenant_id,
+                system_prompt=system_prompt,
+                voice_id=self._voice_id,
+                campaign_id=self._campaign_id,
+                authorized_tools=self._authorized_tools,
+                knowledge_document_ids=self._knowledge_document_ids,
+                fallback_enabled=self._fallback_enabled,
+            )
+            self._conversation_id = meta.conversation_id
+            if checkpoint and checkpoint.get("found") and checkpoint.get("facts"):
+                self._facts = dict(checkpoint.get("facts") or {})
+                await self._conversations.update_facts(self._conversation_id, self._facts)
+                self._recovery_status = "recovered"
+                recovered = True
+            else:
+                self._recovery_status = "new"
         self._session_id = str(uuid.uuid4())
         self._started_monotonic = time.monotonic()
 
@@ -236,6 +293,21 @@ class RealtimeVoiceEngine:
                 event_type="call.agent.connected",
                 payload={"agent_id": self._agent_id, "conversation_id": self._conversation_id},
             )
+            if recovered:
+                await self._call_lifecycle.emit_event(
+                    tenant_id=self._tenant_id,
+                    call_id=self._call_id,
+                    event_type="voice.session.recovered",
+                    payload={"conversation_id": self._conversation_id, "turn_index": self._turn_index},
+                    dedup_key=f"voice.session.recovered:{self._call_id}:{self._session_id}",
+                )
+                await self._call_lifecycle.emit_reliability(
+                    tenant_id=self._tenant_id,
+                    call_id=self._call_id,
+                    event_type="voice.session.recovered",
+                    payload={"conversation_id": self._conversation_id},
+                    dedup_key=f"rel.recovered:{self._call_id}:{self._session_id}",
+                )
 
         await self._registry.register(
             VoiceSessionRecord(
@@ -264,7 +336,7 @@ class RealtimeVoiceEngine:
             )
         )
         self._metrics["session_start_ms"] = (time.monotonic() - t0) * 1000
-        if not missing and self._greeting:
+        if not missing and self._greeting and not recovered:
             await self._speak_text(self._greeting, state="greeting")
         else:
             await self._set_state("listening")
@@ -594,6 +666,28 @@ class RealtimeVoiceEngine:
                     )
                 elif event["type"] == "complete":
                     response_text = event.get("content") or response_text
+                elif event["type"] == "loop_detected":
+                    await self._emit_call_event(
+                        "voice.loop.detected",
+                        {"kind": event.get("kind"), "strategy": event.get("strategy")},
+                    )
+                    if self._call_id:
+                        await self._call_lifecycle.emit_reliability(
+                            tenant_id=self._tenant_id,
+                            call_id=self._call_id,
+                            event_type="voice.loop.detected",
+                            payload={"kind": event.get("kind")},
+                        )
+                elif event["type"] == "response_rejected":
+                    self._retry_state = {"count": int(self._retry_state.get("count") or 0) + 1, "reason": event.get("reason")}
+                    await self._emit_call_event("voice.response.rejected", {"reason": event.get("reason")})
+                    if self._call_id:
+                        await self._call_lifecycle.emit_reliability(
+                            tenant_id=self._tenant_id,
+                            call_id=self._call_id,
+                            event_type="voice.response.rejected",
+                            payload={"reason": event.get("reason")},
+                        )
 
             if self._tts_cancel.is_set() or not response_text.strip():
                 await self._send(ws_message(P.RESPONSE_END, conversation_id=self._conversation_id))

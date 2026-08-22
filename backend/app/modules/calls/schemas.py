@@ -46,6 +46,8 @@ class CallResponse(TimestampSchema):
     disposition: str | None = None
     conversation_state: str | None = None
     answered_by: str | None = None
+    agent_version_id: UUID | None = None
+    experiment_variant: str | None = None
 
 
 class TranscriptSegmentResponse(BaseModel):

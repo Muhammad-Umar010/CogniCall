@@ -32,6 +32,8 @@ class CampaignCreateRequest(BaseModel):
     max_call_seconds: int | None = Field(default=None, ge=30, le=7200)
     scheduled_start: datetime | None = None
     scheduled_end: datetime | None = None
+    experiment_config: dict | None = None
+    optimization_policy: dict | None = None
 
 
 class CampaignUpdateRequest(BaseModel):
@@ -58,6 +60,8 @@ class CampaignUpdateRequest(BaseModel):
     max_call_seconds: int | None = Field(default=None, ge=30, le=7200)
     scheduled_start: datetime | None = None
     scheduled_end: datetime | None = None
+    experiment_config: dict | None = None
+    optimization_policy: dict | None = None
 
 
 class CampaignResponse(TimestampSchema):
@@ -89,6 +93,8 @@ class CampaignResponse(TimestampSchema):
     scheduled_end: datetime | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    experiment_config: dict | None = None
+    optimization_policy: dict | None = None
 
 
 class CampaignAssignmentRequest(BaseModel):
@@ -274,6 +280,11 @@ class LiveCallMonitorResponse(BaseModel):
     contact_name: str | None = None
     latest_event: str | None = None
     error_state: str | None = None
+    agent_version_id: UUID | None = None
+    experiment_variant: str | None = None
+    recovery_status: str | None = None
+    active_providers: dict | None = None
+    call_health: str | None = None
 
 
 class AgentToolUpdateRequest(BaseModel):

@@ -22,6 +22,10 @@ class VoiceSessionRecord:
     error_state: str | None = None
     provider: str | None = None
     provider_stream_sid: str | None = None
+    recovery_status: str | None = None
+    facts: dict | None = None
+    retry_state: dict | None = None
+    active_providers: dict | None = None
 
 
 class VoiceSessionRegistry:

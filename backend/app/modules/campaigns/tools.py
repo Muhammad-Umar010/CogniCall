@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
 import logging
+import time
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -24,6 +29,7 @@ from app.modules.campaigns.state import is_operational
 from app.modules.crm.phone import normalize_phone
 from app.modules.crm.service import CrmService
 from app.modules.knowledge.service import KnowledgeService
+from app.modules.reliability.circuit import CircuitBreakerLogic
 from app.repositories.agent import AgentRepository
 from app.repositories.call import CallRepository
 from app.repositories.campaign import (
@@ -37,6 +43,26 @@ from app.repositories.campaign import (
 logger = logging.getLogger(__name__)
 
 REDACT_KEYS = {"token", "access_token", "refresh_token", "password", "secret", "api_key", "authorization"}
+RETRYABLE_TOOLS = {
+    "knowledge_search",
+    "crm_lookup",
+    "appointment_lookup",
+    "order_lookup",
+    "check_operating_hours",
+}
+DANGEROUS_TOOLS = {
+    "crm_create_contact",
+    "crm_add_note",
+    "appointment_book",
+    "http_business_action",
+    "record_call_outcome",
+    "exceptional_fallback",
+    "create_support_request",
+}
+TOOL_TIMEOUT_SECONDS = 12.0
+TOOL_MAX_RETRIES = 2
+
+_tool_circuits = CircuitBreakerLogic(failure_threshold=4, open_seconds=20.0)
 
 
 def _redact(value: Any) -> Any:
@@ -140,20 +166,91 @@ class ToolExecutor:
             await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
             return payload
 
-        try:
-            payload = await handler(
-                arguments=arguments,
-                agent=agent,
-                campaign=campaign,
-                call_id=call_id,
-                is_practice=is_practice,
+        execution_id = uuid.uuid4()
+        arguments_hash = hashlib.sha256(
+            json.dumps(arguments, sort_keys=True, default=str).encode()
+        ).hexdigest()
+        circuit_name = f"{self._tenant_id}:{tool_id}"
+        if not _tool_circuits.allow(circuit_name):
+            payload = self._fail(
+                tool_id,
+                "circuit_open",
+                f"Tool '{tool_id}' is temporarily unavailable after repeated failures.",
             )
-        except Exception as exc:
-            logger.exception("Tool %s failed", tool_id)
-            payload = self._fail(tool_id, "execution_error", str(exc))
+            payload["execution_id"] = str(execution_id)
+            payload["retry_count"] = 0
+            payload["error_category"] = "circuit_open"
+            await self._log(
+                payload,
+                agent_id,
+                campaign_id,
+                call_id,
+                practice_session_id,
+                arguments,
+                execution_id=execution_id,
+                arguments_hash=arguments_hash,
+            )
+            return payload
 
+        retry_count = 0
+        started = time.monotonic()
+        max_attempts = 1 + (TOOL_MAX_RETRIES if tool_id in RETRYABLE_TOOLS and tool_id not in DANGEROUS_TOOLS else 0)
+        payload: dict[str, Any] | None = None
+        last_error: Exception | None = None
+        for attempt in range(max_attempts):
+            retry_count = attempt
+            try:
+                payload = await asyncio.wait_for(
+                    handler(
+                        arguments=arguments,
+                        agent=agent,
+                        campaign=campaign,
+                        call_id=call_id,
+                        is_practice=is_practice,
+                    ),
+                    timeout=TOOL_TIMEOUT_SECONDS,
+                )
+                last_error = None
+                if payload.get("success"):
+                    break
+                if tool_id not in RETRYABLE_TOOLS or tool_id in DANGEROUS_TOOLS:
+                    break
+            except asyncio.TimeoutError as exc:
+                last_error = exc
+                payload = self._fail(tool_id, "timeout", f"Tool '{tool_id}' timed out")
+                payload["error_category"] = "timeout"
+            except Exception as exc:
+                last_error = exc
+                logger.exception("Tool %s failed", tool_id)
+                payload = self._fail(tool_id, "execution_error", str(exc))
+                payload["error_category"] = "execution_error"
+            if attempt + 1 < max_attempts:
+                await asyncio.sleep(0.05 * (2**attempt))
+
+        assert payload is not None
         payload["tool_id"] = tool_id
-        await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
+        payload["execution_id"] = str(execution_id)
+        payload["retry_count"] = retry_count
+        duration_ms = int((time.monotonic() - started) * 1000)
+        payload["duration_ms"] = duration_ms
+        if payload.get("success"):
+            _tool_circuits.record_success(circuit_name)
+        else:
+            snap = _tool_circuits.record_failure(circuit_name, payload.get("error"))
+            if snap.state == "open":
+                payload["circuit_state"] = "open"
+        await self._log(
+            payload,
+            agent_id,
+            campaign_id,
+            call_id,
+            practice_session_id,
+            arguments,
+            execution_id=execution_id,
+            arguments_hash=arguments_hash,
+            duration_ms=duration_ms,
+            retry_count=retry_count,
+        )
         if campaign is not None and not is_practice:
             from app.modules.campaigns.statistics import record_tool_result
 
@@ -164,6 +261,8 @@ class ToolExecutor:
                 tool_id=tool_id,
                 success=bool(payload.get("success")),
             )
+        if last_error and payload.get("status") == "execution_error":
+            logger.debug("Tool %s last error: %s", tool_id, last_error)
         return payload
 
     async def _is_authorized(self, agent_id: UUID, tool_id: str, campaign_id: UUID | None) -> bool:
@@ -237,6 +336,10 @@ class ToolExecutor:
         call_id: UUID | None,
         practice_session_id: UUID | None,
         arguments: dict,
+        execution_id: UUID | None = None,
+        arguments_hash: str | None = None,
+        duration_ms: int | None = None,
+        retry_count: int = 0,
     ) -> None:
         log = AgentActionLog(
             tenant_id=self._tenant_id,
@@ -250,6 +353,11 @@ class ToolExecutor:
             result=_redact(payload.get("result")),
             error_message=payload.get("error"),
             verified=bool(payload.get("verified")),
+            execution_id=execution_id,
+            arguments_hash=arguments_hash,
+            duration_ms=duration_ms if duration_ms is not None else payload.get("duration_ms"),
+            retry_count=retry_count if retry_count is not None else int(payload.get("retry_count") or 0),
+            error_category=payload.get("error_category") or payload.get("status"),
         )
         await self._logs.create(log)
 
@@ -276,7 +384,12 @@ class ToolExecutor:
                     verified=True,
                 )
         service = KnowledgeService(self._db, self._tenant_id)
-        result = await service.search(query, document_ids=document_ids)
+        result = await service.search(
+            query,
+            document_ids=document_ids,
+            campaign_id=campaign.id if campaign is not None else None,
+            agent_id=agent.id if agent is not None else None,
+        )
         hits = result.get("results") or []
         if not hits:
             message = result.get("message") or "No relevant knowledge found for this query."

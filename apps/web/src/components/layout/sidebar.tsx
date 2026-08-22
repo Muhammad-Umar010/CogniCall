@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   BarChart3,
   BookOpen,
   Bot,
@@ -16,6 +17,7 @@ import {
   Plug,
   Radio,
   Settings,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "@/lib/constants";
@@ -34,6 +36,8 @@ const ICONS = {
   Plug,
   CreditCard,
   Settings,
+  Activity,
+  Sparkles,
 } as const;
 
 export function Sidebar() {

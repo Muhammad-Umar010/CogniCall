@@ -1,0 +1,145 @@
+"use client";
+
+import { useCallback } from "react";
+import { PageHeader } from "@/components/shared/page-header";
+import { ErrorState, LoadingState } from "@/components/shared/status-states";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useAsyncQuery } from "@/hooks/use-async-query";
+import {
+  getOperationsOverview,
+  listCircuits,
+  listProviderHealth,
+  listKnowledgeGaps,
+} from "@/lib/api/services/reliability";
+
+function statusVariant(status: string) {
+  if (status === "healthy" || status === "closed") return "default" as const;
+  if (status === "degraded" || status === "recovering" || status === "half_open") return "secondary" as const;
+  if (status === "configuration_required" || status === "unknown") return "outline" as const;
+  return "destructive" as const;
+}
+
+export default function OperationsPage() {
+  const fetchAll = useCallback(async (token: string) => {
+    const [overview, circuits, providers, gaps] = await Promise.all([
+      getOperationsOverview(token),
+      listCircuits(token),
+      listProviderHealth(token),
+      listKnowledgeGaps(token),
+    ]);
+    return { overview, circuits, providers, gaps };
+  }, []);
+  const { data, loading, error, refresh } = useAsyncQuery(fetchAll);
+
+  return (
+    <div>
+      <PageHeader
+        title="Operations"
+        description="Production health for voice reliability, providers, and campaign queues. Status is observed, never simulated."
+      />
+      {loading && <LoadingState message="Loading operations..." />}
+      {error && !loading && <ErrorState message={error} onRetry={() => void refresh()} />}
+      {data && (
+        <div className="grid gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>System</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {data.overview.system.map((item) => (
+                <Badge key={item.name} variant={statusVariant(item.status)}>
+                  {item.name}: {item.status}
+                </Badge>
+              ))}
+            </CardContent>
+          </Card>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardTitle>Voice</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Active calls {String(data.overview.voice.active_calls ?? 0)}</p>
+                <p>Calls last hour {String(data.overview.voice.calls_last_hour ?? 0)}</p>
+                <p>STT failures {String(data.overview.voice.stt_failures ?? 0)}</p>
+                <p>TTS failures {String(data.overview.voice.tts_failures ?? 0)}</p>
+                <p>LLM failures {String(data.overview.voice.llm_failures ?? 0)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Campaigns</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Queued {String(data.overview.campaigns.queued ?? 0)}</p>
+                <p>Calling {String(data.overview.campaigns.calling ?? 0)}</p>
+                <p>Completed {String(data.overview.campaigns.completed ?? 0)}</p>
+                <p>Retrying {String(data.overview.campaigns.retrying ?? 0)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Reliability</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm text-muted-foreground">
+                <p>Open circuits {String(data.overview.reliability.open_circuits ?? 0)}</p>
+                <p>Provider failures {String(data.overview.reliability.provider_failures ?? 0)}</p>
+                <p>Recoveries {String(data.overview.reliability.recovery_events ?? 0)}</p>
+              </CardContent>
+            </Card>
+          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Providers</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {data.providers.length === 0 && (
+                <p className="text-sm text-muted-foreground">No provider health samples yet.</p>
+              )}
+              {data.providers.map((provider) => (
+                <div key={`${provider.category}-${provider.provider}`} className="flex items-center justify-between text-sm">
+                  <span>
+                    {provider.category} / {provider.provider}
+                  </span>
+                  <Badge variant={statusVariant(provider.status)}>{provider.status}</Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Circuit breakers</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {data.circuits.length === 0 && (
+                <p className="text-sm text-muted-foreground">All dependencies closed or unused.</p>
+              )}
+              {data.circuits.map((circuit) => (
+                <div key={circuit.dependency} className="flex items-center justify-between text-sm">
+                  <span>{circuit.dependency}</span>
+                  <Badge variant={statusVariant(circuit.state)}>{circuit.state}</Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Knowledge gaps</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {data.gaps.length === 0 && (
+                <p className="text-sm text-muted-foreground">No unanswered knowledge queries recorded.</p>
+              )}
+              {data.gaps.map((gap) => (
+                <p key={gap.id} className="text-sm">
+                  {gap.reason}: {gap.query} ({gap.occurrenceCount})
+                </p>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}

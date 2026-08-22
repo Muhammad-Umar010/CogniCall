@@ -103,6 +103,53 @@ class CallLifecycleClient(BackendClient):
         url = f"{self._base_url}/api/v1/internal/calls/{call_id}/voice-session"
         await self._post(url, {"tenant_id": tenant_id, **kwargs})
 
+    async def get_voice_session(self, *, tenant_id: str, call_id: str) -> dict[str, Any] | None:
+        url = f"{self._base_url}/api/v1/internal/calls/{call_id}/voice-session"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.get(
+                    url,
+                    params={"tenant_id": tenant_id},
+                    headers=self._headers(),
+                )
+            if response.status_code >= 400:
+                return None
+            return response.json()
+        except Exception as exc:
+            logger.warning("Voice session recovery lookup failed: %s", exc)
+            return None
+
+    async def emit_reliability(
+        self,
+        *,
+        tenant_id: str,
+        call_id: str | None = None,
+        event_type: str,
+        payload: dict[str, Any] | None = None,
+        dedup_key: str | None = None,
+        dependency: str | None = None,
+        success: bool | None = None,
+        error: str | None = None,
+        provider: str | None = None,
+        category: str | None = None,
+    ) -> None:
+        url = f"{self._base_url}/api/v1/internal/reliability/events"
+        await self._post(
+            url,
+            {
+                "tenant_id": tenant_id,
+                "call_id": call_id,
+                "event_type": event_type,
+                "payload": payload,
+                "dedup_key": dedup_key,
+                "dependency": dependency,
+                "success": success,
+                "error": error,
+                "provider": provider,
+                "category": category,
+            },
+        )
+
     async def _post(self, url: str, body: dict[str, Any]) -> None:
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:

@@ -67,6 +67,7 @@ class Agent(Base, TimestampMixin):
     operating_config: Mapped[dict | None] = mapped_column(JSONB)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_snapshot: Mapped[dict | None] = mapped_column(JSONB)
+    current_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="agents")
 
@@ -107,6 +108,10 @@ class Call(Base, TimestampMixin):
     disposition: Mapped[str | None] = mapped_column(String(50))
     conversation_state: Mapped[str | None] = mapped_column(String(40))
     answered_by: Mapped[str | None] = mapped_column(String(40))
+    agent_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_versions.id", ondelete="SET NULL")
+    )
+    experiment_variant: Mapped[str | None] = mapped_column(String(50))
 
     transcript_segments: Mapped[list["CallTranscriptSegment"]] = relationship(
         back_populates="call",
@@ -286,8 +291,10 @@ class DocumentChunk(Base):
 from app.models.enterprise import (  # noqa: E402
     AgentActionLog,
     AgentEvaluation,
+    AgentPerformanceScore,
     AgentPracticeSession,
     AgentTool,
+    AgentVersion,
     AuditLog,
     Campaign,
     CampaignAgentAssignment,
@@ -297,13 +304,18 @@ from app.models.enterprise import (  # noqa: E402
     CampaignKnowledgeLink,
     CampaignPhoneNumber,
     CampaignStatistics,
+    CircuitBreaker,
     CrmContactLink,
     CrmIntegration,
     CrmSyncJob,
     HandoffQueueItem,
     Integration,
+    KnowledgeGap,
+    OptimizationRecommendation,
+    ProviderHealth,
     Subscription,
     SubscriptionEvent,
+    VoiceReliabilityEvent,
     VoiceSession,
 )
 
@@ -341,4 +353,11 @@ __all__ = [
     "AgentPracticeSession",
     "AgentEvaluation",
     "VoiceSession",
+    "CircuitBreaker",
+    "ProviderHealth",
+    "VoiceReliabilityEvent",
+    "AgentVersion",
+    "AgentPerformanceScore",
+    "OptimizationRecommendation",
+    "KnowledgeGap",
 ]

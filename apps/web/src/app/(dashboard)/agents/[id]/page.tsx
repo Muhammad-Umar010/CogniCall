@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   BackendPendingBanner,
@@ -15,6 +16,7 @@ import { useAsyncQuery } from "@/hooks/use-async-query";
 import { useAuthStore } from "@/store/auth-store";
 import { getAgent, pauseAgent, publishAgent, updateAgent } from "@/lib/api/services/agents";
 import { ApiError } from "@/lib/api/errors";
+import { ROUTES } from "@/lib/constants";
 import { toast } from "@/hooks/use-toast";
 
 export default function AgentDetailPage() {
@@ -71,6 +73,9 @@ export default function AgentDetailPage() {
         action={
           accessToken && agent ? (
             <div className="flex gap-2">
+              <Button variant="outline" asChild>
+                <Link href={ROUTES.AGENT_PERFORMANCE(id)}>Performance</Link>
+              </Button>
               <Button
                 variant="outline"
                 onClick={async () => {

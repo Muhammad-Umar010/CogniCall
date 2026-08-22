@@ -186,7 +186,7 @@ class AgentService:
         agent = await self._repo.get_by_id(agent_id)
         if agent is None:
             raise NotFoundError("Agent", str(agent_id))
-        agent.published_snapshot = {
+        snapshot = {
             "name": agent.name,
             "display_name": agent.display_name,
             "voice_id": agent.voice_id,
@@ -196,10 +196,16 @@ class AgentService:
             "closing_behavior": agent.closing_behavior,
             "language": agent.language,
             "business_rules": agent.business_rules,
+            "operating_config": agent.operating_config,
+            "conversation_style": agent.conversation_style,
         }
+        agent.published_snapshot = snapshot
         agent.published_at = datetime.now(UTC)
         if agent.status in {"draft", "testing"}:
             agent.status = "published"
+        from app.modules.reliability.service import ReliabilityService
+
+        await ReliabilityService(self._db, self._tenant_id).publish_agent_version(agent, snapshot)
         await self._db.flush()
         await self._db.refresh(agent)
         return self._to_response(agent)

@@ -36,6 +36,13 @@ EXPECTED_TABLES = {
         "campaign_events",
         "campaign_statistics",
         "voice_sessions",
+        "circuit_breakers",
+        "provider_health",
+        "voice_reliability_events",
+        "agent_versions",
+        "agent_performance_scores",
+        "optimization_recommendations",
+        "knowledge_gaps",
     }
 
 EXPECTED_INDEXES = {
@@ -61,6 +68,12 @@ EXPECTED_INDEXES = {
     "ix_calls_tenant_conversation_state",
     "ix_voice_sessions_tenant_call",
     "ix_voice_sessions_tenant_state",
+    "ix_circuit_breakers_tenant_state",
+    "ix_voice_reliability_events_tenant_created",
+    "ix_agent_versions_tenant_agent",
+    "ix_agent_performance_tenant_agent",
+    "ix_optimization_recs_tenant_status",
+    "ix_knowledge_gaps_tenant",
 }
 
 EXPECTED_CONSTRAINTS = {
@@ -77,6 +90,10 @@ EXPECTED_CONSTRAINTS = {
     "uq_campaign_events_dedup_key",
     "uq_campaign_statistics_campaign",
     "uq_voice_sessions_call",
+    "uq_circuit_breakers_tenant_dep",
+    "uq_provider_health_tenant",
+    "uq_voice_reliability_events_dedup",
+    "uq_agent_versions_number",
 }
 
 
@@ -109,7 +126,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "013_voice_sessions_phase15"
+    assert version == "014_voice_reliability_phase16"
 
 
 def test_database_schema_and_migrations():

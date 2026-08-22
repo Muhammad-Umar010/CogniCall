@@ -70,6 +70,12 @@ class VoiceSessionUpsertRequest(BaseModel):
     interruption_count: int | None = None
     error_state: str | None = None
     voice_config: dict[str, Any] | None = None
+    last_event_id: str | None = None
+    provider_state: dict[str, Any] | None = None
+    retry_state: dict[str, Any] | None = None
+    recovery_status: str | None = None
+    facts: dict[str, Any] | None = None
+    active_providers: dict[str, Any] | None = None
     ended: bool = False
 
 
@@ -365,6 +371,13 @@ async def internal_upsert_voice_session(
             interruption_count=body.interruption_count or 0,
             error_state=body.error_state,
             voice_config=body.voice_config,
+            last_event_id=body.last_event_id,
+            provider_state=body.provider_state,
+            retry_state=body.retry_state,
+            recovery_status=body.recovery_status,
+            facts=body.facts,
+            active_providers=body.active_providers,
+            checkpoint_at=now,
         )
         db.add(session)
         await emit_call_event(
@@ -394,6 +407,19 @@ async def internal_upsert_voice_session(
             session.error_state = body.error_state
         if body.voice_config is not None:
             session.voice_config = body.voice_config
+        if body.last_event_id is not None:
+            session.last_event_id = body.last_event_id
+        if body.provider_state is not None:
+            session.provider_state = body.provider_state
+        if body.retry_state is not None:
+            session.retry_state = body.retry_state
+        if body.recovery_status is not None:
+            session.recovery_status = body.recovery_status
+        if body.facts is not None:
+            session.facts = body.facts
+        if body.active_providers is not None:
+            session.active_providers = body.active_providers
+        session.checkpoint_at = now
         session.updated_at = now
         if body.ended:
             session.ended_at = session.ended_at or now
@@ -404,4 +430,45 @@ async def internal_upsert_voice_session(
         call.conversation_id = body.conversation_id
     await db.flush()
     await db.commit()
+
+
+@router.get(
+    "/calls/{call_id}/voice-session",
+    dependencies=[Depends(verify_internal_token)],
+)
+async def internal_get_voice_session(
+    call_id: UUID,
+    tenant_id: UUID,
+    db: DbSession,
+) -> dict:
+    from sqlalchemy import select
+
+    from app.models import VoiceSession
+
+    await _get_call_for_tenant(db, call_id, tenant_id)
+    result = await db.execute(
+        select(VoiceSession).where(
+            VoiceSession.tenant_id == tenant_id,
+            VoiceSession.call_id == call_id,
+        )
+    )
+    session = result.scalar_one_or_none()
+    if session is None:
+        return {"found": False}
+    return {
+        "found": True,
+        "conversation_id": session.conversation_id,
+        "conversation_state": session.conversation_state,
+        "turn_index": session.turn_index,
+        "interruption_count": session.interruption_count,
+        "last_event_id": session.last_event_id,
+        "provider_state": session.provider_state,
+        "retry_state": session.retry_state,
+        "recovery_status": session.recovery_status,
+        "facts": session.facts,
+        "active_providers": session.active_providers,
+        "checkpoint_at": session.checkpoint_at.isoformat() if session.checkpoint_at else None,
+        "error_state": session.error_state,
+        "voice_config": session.voice_config,
+    }
 

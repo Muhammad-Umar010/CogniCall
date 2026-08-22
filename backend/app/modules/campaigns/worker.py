@@ -123,6 +123,9 @@ async def _dial_campaign(db, campaign: Campaign) -> int:
             if stored is not None:
                 stored.campaign_id = campaign.id
                 stored.contact_id = contact.id
+                from app.modules.reliability.service import ReliabilityService
+
+                await ReliabilityService(db, campaign.tenant_id).assign_call_experiment(stored, campaign)
                 contact.last_call_id = stored.id
                 await db.flush()
                 from app.modules.calls.state_machine import TERMINAL_STATUSES

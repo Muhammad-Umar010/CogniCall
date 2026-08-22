@@ -13,12 +13,19 @@ from app.models import Agent, AuditLog, Call, Campaign, CrmContactLink, CrmInteg
 from app.models.enterprise import (  # noqa: F401
     AgentActionLog,
     AgentEvaluation,
+    AgentPerformanceScore,
     AgentPracticeSession,
     AgentTool,
+    AgentVersion,
     CampaignAgentAssignment,
     CampaignCallSettings,
     CampaignContact,
     CampaignKnowledgeLink,
+    CircuitBreaker,
+    KnowledgeGap,
+    OptimizationRecommendation,
+    ProviderHealth,
+    VoiceReliabilityEvent,
     VoiceSession,
 )
 

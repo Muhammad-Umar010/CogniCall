@@ -67,8 +67,16 @@ export default function LiveMonitoringPage() {
               </p>
               <p>
                 Duration {call.durationSeconds ?? 0}s · State {call.conversationState || call.status} ·
-                Tool {call.currentAction || "none"}
+                Tool {call.currentAction || "none"} · Health {call.callHealth || "unknown"}
               </p>
+              {call.activeProviders && (
+                <p>
+                  Providers STT {String(call.activeProviders.stt || "n/a")} · TTS{" "}
+                  {String(call.activeProviders.tts || "n/a")} · LLM {String(call.activeProviders.llm || "n/a")}
+                </p>
+              )}
+              {call.agentVersionId && <p>Agent version {call.agentVersionId}</p>}
+              {call.recoveryStatus && <p>Recovery {call.recoveryStatus}</p>}
               {call.latestEvent && <p>Latest event {call.latestEvent}</p>}
               {call.transcript && (
                 <p className="line-clamp-4 whitespace-pre-wrap text-foreground">{call.transcript}</p>

@@ -279,6 +279,9 @@ def voice_client(fake_redis, mock_llm, mock_stt, mock_tts, voice_jwt_secret):
         "app.voice.session_registry.get_redis", return_value=fake_redis
     ), patch("app.voice.engine.BackendClient.verify_agent", mock_verify), patch(
         "app.clients.backend.BackendClient.verify_agent", mock_verify
+    ), patch(
+        "app.voice.engine.CallLifecycleClient.get_voice_session",
+        AsyncMock(return_value=None),
     ):
         yield TestClient(app)
     reset_providers()

@@ -16,6 +16,7 @@ class SessionStartPayload(BaseModel):
     system_prompt: str = ""
     voice_id: str | None = None
     call_id: str | None = None
+    conversation_id: str | None = None
     enable_tools: bool = False
     content_type: str = "audio/webm"
     tts_output_format: str | None = None

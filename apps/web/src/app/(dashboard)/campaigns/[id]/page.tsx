@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { ErrorState, LoadingState } from "@/components/shared/status-states";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ import {
   setCampaignStatus,
   updateCampaign,
 } from "@/lib/api/services/campaigns";
+import { ROUTES } from "@/lib/constants";
 
 export default function CampaignDetailPage() {
   const params = useParams();
@@ -84,6 +86,9 @@ export default function CampaignDetailPage() {
         description="Overview, agent, knowledge, tools, contacts, analytics, and settings."
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link href={ROUTES.CAMPAIGN_PERFORMANCE(id)}>Performance</Link>
+            </Button>
             <Button variant="outline" onClick={() => void run("Ready", () => setCampaignStatus(accessToken!, id, "ready"))}>
               Ready
             </Button>

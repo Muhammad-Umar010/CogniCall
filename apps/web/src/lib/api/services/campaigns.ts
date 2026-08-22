@@ -99,6 +99,11 @@ export interface LiveMonitoredCall {
   conversationState?: string;
   latestEvent?: string;
   errorState?: string;
+  agentVersionId?: string;
+  experimentVariant?: string;
+  recoveryStatus?: string;
+  activeProviders?: Record<string, unknown>;
+  callHealth?: string;
 }
 
 export interface AgentTool {
@@ -266,6 +271,11 @@ export async function listLiveCalls(token: string): Promise<LiveMonitoredCall[]>
     conversationState: raw.conversation_state ? String(raw.conversation_state) : undefined,
     latestEvent: raw.latest_event ? String(raw.latest_event) : undefined,
     errorState: raw.error_state ? String(raw.error_state) : undefined,
+    agentVersionId: raw.agent_version_id ? String(raw.agent_version_id) : undefined,
+    experimentVariant: raw.experiment_variant ? String(raw.experiment_variant) : undefined,
+    recoveryStatus: raw.recovery_status ? String(raw.recovery_status) : undefined,
+    activeProviders: (raw.active_providers as Record<string, unknown> | undefined) || undefined,
+    callHealth: raw.call_health ? String(raw.call_health) : undefined,
   }));
 }
 

@@ -70,6 +70,7 @@ class AgentResponse(TimestampSchema):
     business_rules: dict | None = None
     operating_config: dict | None = None
     published_at: datetime | None = None
+    current_version: int = 0
 
     @property
     def speaking_style(self) -> str | None:

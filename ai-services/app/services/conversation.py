@@ -26,6 +26,7 @@ class ConversationMetadata:
     fallback_enabled: bool = False
     is_practice: bool = False
     practice_session_id: str | None = None
+    facts: dict[str, str] | None = None
 
 
 class ConversationStore:
@@ -66,6 +67,7 @@ class ConversationStore:
             fallback_enabled=fallback_enabled,
             is_practice=is_practice,
             practice_session_id=practice_session_id,
+            facts={},
         )
         redis = await get_redis()
         await redis.set(
@@ -120,6 +122,18 @@ class ConversationStore:
         await redis.rpush(key, json.dumps(payload))
         await redis.expire(key, settings.CONVERSATION_TTL_SECONDS)
         await self._trim(conversation_id)
+
+    async def update_facts(self, conversation_id: str, facts: dict[str, str]) -> None:
+        meta = await self.get_metadata(conversation_id)
+        merged = dict(meta.facts or {})
+        merged.update({key: value for key, value in facts.items() if value})
+        meta.facts = merged
+        redis = await get_redis()
+        await redis.set(
+            self._meta_key(conversation_id),
+            json.dumps(asdict(meta)),
+            ex=settings.CONVERSATION_TTL_SECONDS,
+        )
 
     async def _trim(self, conversation_id: str) -> None:
         await self.maybe_compact(conversation_id)

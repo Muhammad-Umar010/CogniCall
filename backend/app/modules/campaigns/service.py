@@ -150,6 +150,8 @@ class CampaignService:
             max_call_seconds=data.max_call_seconds,
             scheduled_start=data.scheduled_start,
             scheduled_end=data.scheduled_end,
+            experiment_config=data.experiment_config,
+            optimization_policy=data.optimization_policy,
         )
         try:
             created = await self._repo.create(campaign)
@@ -877,12 +879,35 @@ class CampaignService:
             campaign = await self._repo.get_by_id(call.campaign_id) if call.campaign_id else None
             agent = await self._agents.get_by_id(call.agent_id)
             latest_tool = None
+            from app.models import VoiceSession
             from app.repositories.campaign import AgentActionLogRepository
 
+            recovery_status = None
+            active_providers = None
+            error_state = None
             if call.id:
                 logs = await AgentActionLogRepository(self._db, self._tenant_id).list_for_call(call.id, limit=1)
                 if logs:
                     latest_tool = logs[0].tool_id if logs[0].status in {"ok", "pending"} else logs[0].status
+                session = (
+                    await self._db.execute(
+                        select(VoiceSession).where(
+                            VoiceSession.tenant_id == self._tenant_id,
+                            VoiceSession.call_id == call.id,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if session is not None:
+                    recovery_status = session.recovery_status
+                    active_providers = session.active_providers
+                    error_state = session.error_state
+            health = "healthy"
+            if error_state:
+                health = "degraded"
+            if call.status == "failed":
+                health = "failed"
+            if recovery_status == "recovering":
+                health = "recovering"
             results.append(
                 LiveCallMonitorResponse(
                     id=call.id,
@@ -901,6 +926,12 @@ class CampaignService:
                     started_at=call.started_at,
                     conversation_state=call.conversation_state,
                     latest_event=call.conversation_state,
+                    error_state=error_state,
+                    agent_version_id=call.agent_version_id,
+                    experiment_variant=call.experiment_variant,
+                    recovery_status=recovery_status,
+                    active_providers=active_providers,
+                    call_health=health,
                 )
             )
         return results
