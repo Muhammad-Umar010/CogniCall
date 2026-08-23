@@ -58,6 +58,7 @@ DANGEROUS_TOOLS = {
     "record_call_outcome",
     "exceptional_fallback",
     "create_support_request",
+    "send_notification",
 }
 TOOL_TIMEOUT_SECONDS = 12.0
 TOOL_MAX_RETRIES = 2
@@ -143,7 +144,7 @@ class ToolExecutor:
             await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
             return payload
 
-        if tool_id in {"http_business_action", "appointment_lookup", "appointment_book", "order_lookup"}:
+        if tool_id in {"http_business_action", "appointment_lookup", "appointment_book", "order_lookup", "send_notification"}:
             arguments = {**arguments, "_tool_id": tool_id}
 
         handler = {
@@ -158,6 +159,7 @@ class ToolExecutor:
             "appointment_lookup": self._http_action,
             "appointment_book": self._http_action,
             "order_lookup": self._http_action,
+            "send_notification": self._http_action,
             FALLBACK_TOOL_ID: self._exceptional_fallback,
         }.get(tool_id)
 

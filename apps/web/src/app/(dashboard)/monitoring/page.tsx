@@ -77,6 +77,8 @@ export default function LiveMonitoringPage() {
               )}
               {call.agentVersionId && <p>Agent version {call.agentVersionId}</p>}
               {call.recoveryStatus && <p>Recovery {call.recoveryStatus}</p>}
+              {call.routingReason && <p>Routing {call.routingReason}</p>}
+              {call.latestHandoffStatus && <p>Handoff {call.latestHandoffStatus}</p>}
               {call.latestEvent && <p>Latest event {call.latestEvent}</p>}
               {call.transcript && (
                 <p className="line-clamp-4 whitespace-pre-wrap text-foreground">{call.transcript}</p>

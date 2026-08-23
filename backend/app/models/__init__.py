@@ -68,6 +68,12 @@ class Agent(Base, TimestampMixin):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_snapshot: Mapped[dict | None] = mapped_column(JSONB)
     current_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    capabilities: Mapped[list | None] = mapped_column(JSONB)
+    supported_languages: Mapped[list | None] = mapped_column(JSONB)
+    knowledge_domains: Mapped[list | None] = mapped_column(JSONB)
+    max_concurrency: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    availability: Mapped[str] = mapped_column(String(30), default="available", nullable=False)
+    routing_priority: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="agents")
 
@@ -112,6 +118,9 @@ class Call(Base, TimestampMixin):
         ForeignKey("agent_versions.id", ondelete="SET NULL")
     )
     experiment_variant: Mapped[str | None] = mapped_column(String(50))
+    workforce_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workforces.id", ondelete="SET NULL")
+    )
 
     transcript_segments: Mapped[list["CallTranscriptSegment"]] = relationship(
         back_populates="call",
@@ -321,6 +330,23 @@ from app.models.enterprise import (  # noqa: E402
     SubscriptionEvent,
     VoiceReliabilityEvent,
     VoiceSession,
+    Workforce,
+    WorkforceAgent,
+    AgentCapability,
+    RoutingRule,
+    RoutingDecision,
+    ConversationContext,
+    AgentHandoff,
+    WorkforceWorkflow,
+    WorkflowVersion,
+    WorkflowExecution,
+    WorkforceEvent,
+    WorkforceStatistics,
+    WorkforceExperiment,
+    AutonomousWorkflow,
+    AutonomousWorkflowStep,
+    AutonomousWorkflowEvent,
+    AutonomousWorkflowAction,
 )
 
 __all__ = [
@@ -368,4 +394,21 @@ __all__ = [
     "OptimizationExperiment",
     "OperationalIncident",
     "CallCostRecord",
+    "Workforce",
+    "WorkforceAgent",
+    "AgentCapability",
+    "RoutingRule",
+    "RoutingDecision",
+    "ConversationContext",
+    "AgentHandoff",
+    "WorkforceWorkflow",
+    "WorkflowVersion",
+    "WorkflowExecution",
+    "WorkforceEvent",
+    "WorkforceStatistics",
+    "WorkforceExperiment",
+    "AutonomousWorkflow",
+    "AutonomousWorkflowStep",
+    "AutonomousWorkflowEvent",
+    "AutonomousWorkflowAction",
 ]

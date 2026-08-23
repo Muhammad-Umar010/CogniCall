@@ -285,6 +285,8 @@ class LiveCallMonitorResponse(BaseModel):
     recovery_status: str | None = None
     active_providers: dict | None = None
     call_health: str | None = None
+    latest_handoff_status: str | None = None
+    routing_reason: str | None = None
 
 
 class AgentToolUpdateRequest(BaseModel):

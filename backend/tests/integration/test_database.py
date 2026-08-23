@@ -47,6 +47,23 @@ EXPECTED_TABLES = {
         "optimization_experiments",
         "operational_incidents",
         "call_cost_records",
+        "workforces",
+        "workforce_agents",
+        "agent_capabilities",
+        "routing_rules",
+        "routing_decisions",
+        "agent_handoffs",
+        "conversation_contexts",
+        "workforce_workflows",
+        "workflow_versions",
+        "workflow_executions",
+        "workforce_events",
+        "workforce_statistics",
+        "workforce_experiments",
+        "autonomous_workflows",
+        "autonomous_workflow_steps",
+        "autonomous_workflow_events",
+        "autonomous_workflow_actions",
     }
 
 EXPECTED_INDEXES = {
@@ -84,6 +101,19 @@ EXPECTED_INDEXES = {
     "ix_optimization_experiments_tenant_status",
     "ix_operational_incidents_tenant_status",
     "ix_call_cost_tenant_created",
+    "ix_workforces_tenant_id",
+    "ix_workforces_tenant_status",
+    "ix_workforce_agents_tenant_workforce",
+    "ix_agent_capabilities_tenant_agent",
+    "ix_routing_rules_tenant_workforce",
+    "ix_routing_decisions_tenant_created",
+    "ix_agent_handoffs_tenant_call",
+    "ix_conversation_contexts_tenant_call",
+    "ix_workforce_events_tenant_created",
+    "ix_workforce_statistics_tenant",
+    "ix_autonomous_workflows_tenant_status",
+    "ix_autonomous_workflow_steps_tenant_workflow",
+    "ix_autonomous_workflow_events_tenant_created",
 }
 
 EXPECTED_CONSTRAINTS = {
@@ -106,6 +136,19 @@ EXPECTED_CONSTRAINTS = {
     "uq_agent_versions_number",
     "uq_call_quality_records_call",
     "uq_call_cost_records_call",
+    "uq_workforces_tenant_name",
+    "uq_workforce_agents_membership",
+    "uq_agent_capabilities_agent_cap",
+    "uq_agent_handoffs_idempotency",
+    "uq_workforce_workflows_name",
+    "uq_workflow_versions_number",
+    "uq_workforce_events_dedup_key",
+    "uq_workforce_statistics_workforce",
+    "uq_autonomous_workflows_idempotency",
+    "uq_autonomous_workflow_steps_seq",
+    "uq_autonomous_workflow_steps_idempotency",
+    "uq_autonomous_workflow_events_dedup",
+    "uq_autonomous_workflow_actions_idempotency",
 }
 
 
@@ -138,7 +181,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "015_phase17_workforce_intel"
+    assert version == "017_phase19_auto_exec"
 
 
 def test_database_schema_and_migrations():

@@ -71,3 +71,47 @@ class BackendClient:
         if response.status_code >= 400:
             raise ValidationError(f"Tool execution error: HTTP {response.status_code}")
         return response.json()
+
+    async def route_workforce(self, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self._base_url}/api/v1/internal/workforce/route"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(url, json=payload, headers=self._headers())
+        except httpx.HTTPError as exc:
+            raise ValidationError(f"Workforce routing failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ValidationError(f"Workforce routing error: HTTP {response.status_code}")
+        return response.json()
+
+    async def request_handoff(self, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self._base_url}/api/v1/internal/workforce/handoff"
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                response = await client.post(url, json=payload, headers=self._headers())
+        except httpx.HTTPError as exc:
+            raise ValidationError(f"Agent handoff failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ValidationError(f"Agent handoff error: HTTP {response.status_code}")
+        return response.json()
+
+    async def recover_workforce(self, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self._base_url}/api/v1/internal/workforce/recover"
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                response = await client.post(url, json=payload, headers=self._headers())
+        except httpx.HTTPError as exc:
+            raise ValidationError(f"Workforce recovery failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ValidationError(f"Workforce recovery error: HTTP {response.status_code}")
+        return response.json()
+
+    async def create_workflow(self, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self._base_url}/api/v1/internal/execution/workflows"
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.post(url, json=payload, headers=self._headers())
+        except httpx.HTTPError as exc:
+            raise ValidationError(f"Workflow create failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ValidationError(f"Workflow create error: HTTP {response.status_code}")
+        return response.json()

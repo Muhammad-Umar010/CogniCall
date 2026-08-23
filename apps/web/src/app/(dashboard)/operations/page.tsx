@@ -12,6 +12,9 @@ import {
   listProviderHealth,
   listKnowledgeGaps,
 } from "@/lib/api/services/reliability";
+import { getExecutionStatistics } from "@/lib/api/services/execution";
+import { ROUTES } from "@/lib/constants";
+import Link from "next/link";
 
 function statusVariant(status: string) {
   if (status === "healthy" || status === "closed") return "default" as const;
@@ -22,13 +25,14 @@ function statusVariant(status: string) {
 
 export default function OperationsPage() {
   const fetchAll = useCallback(async (token: string) => {
-    const [overview, circuits, providers, gaps] = await Promise.all([
+    const [overview, circuits, providers, gaps, execution] = await Promise.all([
       getOperationsOverview(token),
       listCircuits(token),
       listProviderHealth(token),
       listKnowledgeGaps(token),
+      getExecutionStatistics(token).catch(() => null),
     ]);
-    return { overview, circuits, providers, gaps };
+    return { overview, circuits, providers, gaps, execution };
   }, []);
   const { data, loading, error, refresh } = useAsyncQuery(fetchAll);
 
@@ -36,7 +40,7 @@ export default function OperationsPage() {
     <div>
       <PageHeader
         title="Operations"
-        description="Production health for voice reliability, providers, and campaign queues. Status is observed, never simulated."
+        description="Production health for voice reliability, providers, campaign queues, and autonomous business workflows. Status is observed, never simulated."
       />
       {loading && <LoadingState message="Loading operations..." />}
       {error && !loading && <ErrorState message={error} onRetry={() => void refresh()} />}
@@ -187,6 +191,27 @@ export default function OperationsPage() {
               </CardContent>
             </Card>
           </div>
+          {data.execution && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Autonomous execution</CardTitle>
+                <Link href={ROUTES.OPERATIONS_WORKFLOWS} className="text-sm text-primary">
+                  View workflows
+                </Link>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-sm text-muted-foreground md:grid-cols-4">
+                <p>Active {data.execution.counts.active}</p>
+                <p>Waiting {data.execution.counts.waiting}</p>
+                <p>Retrying {data.execution.counts.retrying}</p>
+                <p>Completed {data.execution.counts.completed}</p>
+                <p>Failed {data.execution.counts.failed}</p>
+                <p>Autonomous resolution rate {Math.round(data.execution.autonomous_resolution_rate * 100)}%</p>
+                <p>Action success rate {Math.round(data.execution.action_success_rate * 100)}%</p>
+                <p>Recovery rate {Math.round(data.execution.recovery_rate * 100)}%</p>
+                <p>Human dependency rate {Math.round(data.execution.human_dependency_rate * 100)}%</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
     </div>

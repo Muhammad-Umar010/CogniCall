@@ -885,6 +885,8 @@ class CampaignService:
             recovery_status = None
             active_providers = None
             error_state = None
+            latest_handoff_status = None
+            routing_reason = None
             if call.id:
                 logs = await AgentActionLogRepository(self._db, self._tenant_id).list_for_call(call.id, limit=1)
                 if logs:
@@ -901,6 +903,34 @@ class CampaignService:
                     recovery_status = session.recovery_status
                     active_providers = session.active_providers
                     error_state = session.error_state
+            from app.models import AgentHandoff, RoutingDecision
+
+            decision = (
+                await self._db.execute(
+                    select(RoutingDecision)
+                    .where(
+                        RoutingDecision.tenant_id == self._tenant_id,
+                        RoutingDecision.call_id == call.id,
+                    )
+                    .order_by(RoutingDecision.created_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if decision is not None:
+                routing_reason = decision.routing_reason
+            handoff = (
+                await self._db.execute(
+                    select(AgentHandoff)
+                    .where(
+                        AgentHandoff.tenant_id == self._tenant_id,
+                        AgentHandoff.call_id == call.id,
+                    )
+                    .order_by(AgentHandoff.created_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if handoff is not None:
+                latest_handoff_status = handoff.status
             health = "healthy"
             if error_state:
                 health = "degraded"
@@ -932,6 +962,8 @@ class CampaignService:
                     recovery_status=recovery_status,
                     active_providers=active_providers,
                     call_health=health,
+                    latest_handoff_status=latest_handoff_status,
+                    routing_reason=routing_reason,
                 )
             )
         return results

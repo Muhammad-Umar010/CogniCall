@@ -10,6 +10,7 @@ from app.modules.agents.service import AgentService
 from app.modules.campaigns.catalog import catalog_public
 from app.modules.campaigns.schemas import AgentPerformanceResponse, AgentToolUpdateRequest
 from app.modules.campaigns.service import CampaignService
+from app.modules.workforce.schemas import AgentCapabilityUpdateRequest
 from app.schemas.common import PaginatedResponse
 
 router = APIRouter()
@@ -80,6 +81,22 @@ async def activate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> Ag
 @router.post("/{agent_id}/deactivate", response_model=AgentResponse)
 async def deactivate_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
     return await AgentService(db, user.tenant_id).set_active(agent_id, False)
+
+
+@router.get("/{agent_id}/capabilities")
+async def get_agent_capabilities(agent_id: UUID, user: CurrentUser, db: DbSession) -> dict:
+    from app.modules.workforce.service import WorkforceService
+
+    return await WorkforceService(db, user.tenant_id).get_agent_capabilities(agent_id)
+
+
+@router.put("/{agent_id}/capabilities")
+async def update_agent_capabilities(
+    agent_id: UUID, data: AgentCapabilityUpdateRequest, user: CurrentUser, db: DbSession
+) -> dict:
+    from app.modules.workforce.service import WorkforceService
+
+    return await WorkforceService(db, user.tenant_id).update_agent_capabilities(agent_id, data)
 
 
 @router.get("/{agent_id}/performance", response_model=AgentPerformanceResponse)

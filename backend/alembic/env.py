@@ -31,6 +31,23 @@ from app.models.enterprise import (  # noqa: F401
     ProviderHealth,
     VoiceReliabilityEvent,
     VoiceSession,
+    Workforce,
+    WorkforceAgent,
+    AgentCapability,
+    RoutingRule,
+    RoutingDecision,
+    ConversationContext,
+    AgentHandoff,
+    WorkforceWorkflow,
+    WorkflowVersion,
+    WorkflowExecution,
+    WorkforceEvent,
+    WorkforceStatistics,
+    WorkforceExperiment,
+    AutonomousWorkflow,
+    AutonomousWorkflowStep,
+    AutonomousWorkflowEvent,
+    AutonomousWorkflowAction,
 )
 
 config = context.config

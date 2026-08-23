@@ -25,3 +25,17 @@ def test_api_v1_operations_requires_auth(client):
     assert response.status_code == 401
     response = client.get("/api/v1/incidents")
     assert response.status_code == 401
+
+
+def test_api_v1_workforce_requires_auth(client):
+    response = client.get("/api/v1/workforce/")
+    assert response.status_code == 401
+    response = client.get("/api/v1/workforce/dashboard")
+    assert response.status_code == 401
+
+
+def test_api_v1_execution_workflows_requires_auth(client):
+    response = client.get("/api/v1/operations/workflows")
+    assert response.status_code == 401
+    response = client.get("/api/v1/operations/workflows/statistics")
+    assert response.status_code == 401

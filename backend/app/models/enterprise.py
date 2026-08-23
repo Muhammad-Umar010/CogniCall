@@ -198,6 +198,9 @@ class Campaign(Base):
     mode: Mapped[str] = mapped_column(String(20), default="both", nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
     agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
+    workforce_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workforces.id", ondelete="SET NULL")
+    )
     business_rules: Mapped[dict | None] = mapped_column(JSONB)
     operating_hours: Mapped[dict | None] = mapped_column(JSONB)
     fallback_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -617,6 +620,9 @@ class OptimizationRecommendation(Base):
     )
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejected_reason: Mapped[str | None] = mapped_column(Text)
+    workforce_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workforces.id", ondelete="SET NULL")
+    )
 
 
 class KnowledgeGap(Base):
@@ -743,4 +749,394 @@ class CallCostRecord(Base):
     cost_per_resolution: Mapped[float | None] = mapped_column()
     pricing_mode: Mapped[str] = mapped_column(String(20), default="unavailable", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Workforce(Base):
+    __tablename__ = "workforces"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_workforces_tenant_name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
+    routing_config: Mapped[dict | None] = mapped_column(JSONB)
+    performance_config: Mapped[dict | None] = mapped_column(JSONB)
+    fallback_policy: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class WorkforceAgent(Base):
+    __tablename__ = "workforce_agents"
+    __table_args__ = (UniqueConstraint("workforce_id", "agent_id", name="uq_workforce_agents_membership"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforces.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    priority: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    max_concurrency: Mapped[int | None] = mapped_column(Integer)
+    availability: Mapped[str] = mapped_column(String(30), default="available", nullable=False)
+    campaign_compatibility: Mapped[list | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgentCapability(Base):
+    __tablename__ = "agent_capabilities"
+    __table_args__ = (UniqueConstraint("agent_id", "capability", name="uq_agent_capabilities_agent_cap"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    capability: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RoutingRule(Base):
+    __tablename__ = "routing_rules"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforces.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    match: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    target_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL")
+    )
+    target_capability: Mapped[str | None] = mapped_column(String(80))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class RoutingDecision(Base):
+    __tablename__ = "routing_decisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workforces.id", ondelete="SET NULL")
+    )
+    call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
+    conversation_id: Mapped[str | None] = mapped_column(String(100))
+    selected_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL")
+    )
+    candidate_agents: Mapped[list | None] = mapped_column(JSONB)
+    intent: Mapped[str | None] = mapped_column(String(100))
+    required_capabilities: Mapped[list | None] = mapped_column(JSONB)
+    language: Mapped[str | None] = mapped_column(String(20))
+    routing_reason: Mapped[str] = mapped_column(String(255), default="scored", nullable=False)
+    routing_rule_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("routing_rules.id", ondelete="SET NULL")
+    )
+    confidence: Mapped[float | None] = mapped_column()
+    outcome: Mapped[str] = mapped_column(String(40), default="selected", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ConversationContext(Base):
+    __tablename__ = "conversation_contexts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id", ondelete="CASCADE"), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text)
+    current_intent: Mapped[str | None] = mapped_column(String(100))
+    customer_identifier: Mapped[str | None] = mapped_column(String(255))
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL")
+    )
+    agent_state: Mapped[dict | None] = mapped_column(JSONB)
+    previous_actions: Mapped[list | None] = mapped_column(JSONB)
+    tool_results: Mapped[list | None] = mapped_column(JSONB)
+    knowledge_refs: Mapped[list | None] = mapped_column(JSONB)
+    unresolved_issue: Mapped[str | None] = mapped_column(Text)
+    authentication_state: Mapped[dict | None] = mapped_column(JSONB)
+    disposition_context: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgentHandoff(Base):
+    __tablename__ = "agent_handoffs"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_agent_handoffs_idempotency"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workforces.id", ondelete="SET NULL")
+    )
+    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id", ondelete="CASCADE"), nullable=False)
+    source_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL")
+    )
+    destination_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(30), default="requested", nullable=False)
+    context_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversation_contexts.id", ondelete="SET NULL")
+    )
+    reason: Mapped[str | None] = mapped_column(String(255))
+    idempotency_key: Mapped[str | None] = mapped_column(String(255))
+    recovery_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    failure_reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class WorkforceWorkflow(Base):
+    __tablename__ = "workforce_workflows"
+    __table_args__ = (UniqueConstraint("workforce_id", "name", name="uq_workforce_workflows_name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforces.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
+    current_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class WorkflowVersion(Base):
+    __tablename__ = "workflow_versions"
+    __table_args__ = (UniqueConstraint("workflow_id", "version", name="uq_workflow_versions_number"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforce_workflows.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    definition: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WorkflowExecution(Base):
+    __tablename__ = "workflow_executions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforce_workflows.id", ondelete="CASCADE"), nullable=False
+    )
+    version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workflow_versions.id", ondelete="SET NULL")
+    )
+    call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(30), default="running", nullable=False)
+    current_step: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    state: Mapped[dict | None] = mapped_column(JSONB)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class WorkforceEvent(Base):
+    __tablename__ = "workforce_events"
+    __table_args__ = (UniqueConstraint("dedup_key", name="uq_workforce_events_dedup_key"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workforces.id", ondelete="CASCADE")
+    )
+    call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    payload: Mapped[dict | None] = mapped_column(JSONB)
+    dedup_key: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WorkforceStatistics(Base):
+    __tablename__ = "workforce_statistics"
+    __table_args__ = (UniqueConstraint("workforce_id", name="uq_workforce_statistics_workforce"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforces.id", ondelete="CASCADE"), nullable=False
+    )
+    routing_volume: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    routing_successes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    handoff_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    handoff_successes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    recovery_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metrics: Mapped[dict | None] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class WorkforceExperiment(Base):
+    __tablename__ = "workforce_experiments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workforce_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workforces.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    control_allocation: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    variant_allocation: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    traffic_split: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
+    sample_size: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metrics: Mapped[dict | None] = mapped_column(JSONB)
+    winner: Mapped[str | None] = mapped_column(String(40))
+    confidence: Mapped[float | None] = mapped_column()
+    previous_routing_config: Mapped[dict | None] = mapped_column(JSONB)
+    start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AutonomousWorkflow(Base):
+    __tablename__ = "autonomous_workflows"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_autonomous_workflows_idempotency"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaign_contacts.id", ondelete="SET NULL")
+    )
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL")
+    )
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
+    workflow_type: Mapped[str] = mapped_column(String(80), default="generic", nullable=False)
+    channel: Mapped[str] = mapped_column(String(40), default="voice", nullable=False)
+    customer_request: Mapped[str] = mapped_column(Text, nullable=False)
+    current_state: Mapped[str] = mapped_column(String(30), default="created", nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="created", nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    maximum_steps: Mapped[int] = mapped_column(Integer, default=12, nullable=False)
+    maximum_retries: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    current_step: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    human_intervened: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    recovered: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    continue_after_call: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(255))
+    plan: Mapped[dict | None] = mapped_column(JSONB)
+    memory: Mapped[dict | None] = mapped_column(JSONB)
+    extra: Mapped[dict | None] = mapped_column("metadata", JSONB)
+    error_information: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(String(80))
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AutonomousWorkflowStep(Base):
+    __tablename__ = "autonomous_workflow_steps"
+    __table_args__ = (
+        UniqueConstraint("workflow_id", "sequence", name="uq_autonomous_workflow_steps_seq"),
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_autonomous_workflow_steps_idempotency"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("autonomous_workflows.id", ondelete="CASCADE"), nullable=False
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    step_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    action: Mapped[str | None] = mapped_column(String(100))
+    tool_id: Mapped[str | None] = mapped_column(String(100))
+    input: Mapped[dict | None] = mapped_column(JSONB)
+    output: Mapped[dict | None] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(40), default="pending", nullable=False)
+    retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    verification_status: Mapped[str | None] = mapped_column(String(40))
+    verify_tool_id: Mapped[str | None] = mapped_column(String(100))
+    error_information: Mapped[str | None] = mapped_column(Text)
+    idempotency_key: Mapped[str | None] = mapped_column(String(255))
+    defer_until_call_end: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AutonomousWorkflowEvent(Base):
+    __tablename__ = "autonomous_workflow_events"
+    __table_args__ = (UniqueConstraint("dedup_key", name="uq_autonomous_workflow_events_dedup"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("autonomous_workflows.id", ondelete="CASCADE"), nullable=False
+    )
+    step_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("autonomous_workflow_steps.id", ondelete="SET NULL")
+    )
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    payload: Mapped[dict | None] = mapped_column(JSONB)
+    dedup_key: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AutonomousWorkflowAction(Base):
+    __tablename__ = "autonomous_workflow_actions"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_autonomous_workflow_actions_idempotency"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("autonomous_workflows.id", ondelete="CASCADE"), nullable=False
+    )
+    step_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("autonomous_workflow_steps.id", ondelete="SET NULL")
+    )
+    tool_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), nullable=False)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    arguments: Mapped[dict | None] = mapped_column(JSONB)
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    error_information: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
 

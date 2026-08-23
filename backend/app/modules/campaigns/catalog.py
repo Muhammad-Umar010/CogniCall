@@ -130,6 +130,15 @@ TOOL_CATALOG: list[dict[str, Any]] = [
         "executable": True,
     },
     {
+        "id": "send_notification",
+        "name": "Send notification",
+        "description": "Send confirmation via configured webhook/email/SMS. Returns configuration_required if unset.",
+        "category": "integration",
+        "requires_configuration": True,
+        "default_enabled": False,
+        "executable": True,
+    },
+    {
         "id": FALLBACK_TOOL_ID,
         "name": "Exceptional human fallback",
         "description": "Optional exceptional safety fallback. Disabled unless the organization enables it.",

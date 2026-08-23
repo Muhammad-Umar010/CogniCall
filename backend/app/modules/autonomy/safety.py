@@ -30,6 +30,9 @@ APPROVAL_ACTIONS = {
     "reduce_tool_timeout",
     "update_knowledge",
     "change_retry_limits",
+    "adjust_routing_rule",
+    "adjust_routing_weights",
+    "change_workforce_routing",
 }
 
 NEVER_ACTIONS = {

@@ -104,6 +104,8 @@ export interface LiveMonitoredCall {
   recoveryStatus?: string;
   activeProviders?: Record<string, unknown>;
   callHealth?: string;
+  latestHandoffStatus?: string;
+  routingReason?: string;
 }
 
 export interface AgentTool {
@@ -276,6 +278,8 @@ export async function listLiveCalls(token: string): Promise<LiveMonitoredCall[]>
     recoveryStatus: raw.recovery_status ? String(raw.recovery_status) : undefined,
     activeProviders: (raw.active_providers as Record<string, unknown> | undefined) || undefined,
     callHealth: raw.call_health ? String(raw.call_health) : undefined,
+    latestHandoffStatus: raw.latest_handoff_status ? String(raw.latest_handoff_status) : undefined,
+    routingReason: raw.routing_reason ? String(raw.routing_reason) : undefined,
   }));
 }
 

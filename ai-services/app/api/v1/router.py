@@ -24,8 +24,12 @@ from app.schemas.requests import (
 )
 from app.services.ai_service import AIService
 from app.services.embedding_service import EmbeddingService
+from app.workforce.router import router as workforce_router
+from app.execution.router import router as execution_router
 
 router = APIRouter(dependencies=[Depends(verify_internal_token)])
+router.include_router(workforce_router)
+router.include_router(execution_router)
 
 
 @router.get("/providers/status", response_model=ProviderStatusResponse)

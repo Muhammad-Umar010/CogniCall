@@ -23,6 +23,10 @@ from app.modules.campaigns.internal_router import router as campaigns_internal_r
 from app.modules.reliability.router import router as reliability_router
 from app.modules.reliability.internal_router import router as reliability_internal_router
 from app.modules.autonomy.router import router as autonomy_router
+from app.modules.workforce.router import router as workforce_router
+from app.modules.workforce.internal_router import router as workforce_internal_router
+from app.modules.execution.router import router as execution_router
+from app.modules.execution.internal_router import router as execution_internal_router
 
 api_v1_router = APIRouter()
 
@@ -46,4 +50,8 @@ api_v1_router.include_router(campaigns_internal_router, prefix="/internal", tags
 api_v1_router.include_router(reliability_router, tags=["Reliability"])
 api_v1_router.include_router(reliability_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(autonomy_router, tags=["Autonomy"])
+api_v1_router.include_router(workforce_router, prefix="/workforce", tags=["Workforce"])
+api_v1_router.include_router(workforce_internal_router, prefix="/internal", tags=["Internal"])
+api_v1_router.include_router(execution_router, prefix="/operations", tags=["Autonomous Operations"])
+api_v1_router.include_router(execution_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(websocket_router, prefix="/ws", tags=["WebSocket"])

@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAsyncQuery } from "@/hooks/use-async-query";
 import { useCallEvents, type CallWebSocketEvent } from "@/hooks/use-call-events";
 import { getCall, getCallEvents, getCallRecording, getCallTranscript } from "@/lib/api/services/calls";
+import { getCallHandoffs } from "@/lib/api/services/workforce";
 import {
   downloadCallRecording,
   getCallIntelligence,
@@ -37,6 +38,7 @@ interface CallDetailData {
   intelligence: CallIntelligence | null;
   crm: CallCrm | null;
   events: Awaited<ReturnType<typeof getCallEvents>>;
+  handoffs: Awaited<ReturnType<typeof getCallHandoffs>>;
   transcriptPending: boolean;
   recordingPending: boolean;
   intelligencePending: boolean;
@@ -76,6 +78,7 @@ export default function CallDetailPage() {
       let intelligencePending = false;
       let crmPending = false;
       let events: CallDetailData["events"] = [];
+      let handoffs: CallDetailData["handoffs"] = [];
 
       try {
         transcript = await getCallTranscript(token, id);
@@ -107,6 +110,12 @@ export default function CallDetailPage() {
         events = [];
       }
 
+      try {
+        handoffs = await getCallHandoffs(token, id);
+      } catch {
+        handoffs = [];
+      }
+
       return {
         call,
         transcript,
@@ -114,6 +123,7 @@ export default function CallDetailPage() {
         intelligence: intel,
         crm: crmData,
         events,
+        handoffs,
         transcriptPending,
         recordingPending,
         intelligencePending,
@@ -417,6 +427,46 @@ export default function CallDetailPage() {
               </CardContent>
             </Card>
           </div>
+
+          {(data.handoffs?.length > 0 || data.events.some((event) => event.eventType.includes("handoff") || event.eventType.includes("routed"))) && (
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>Agent handoff timeline</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {data.events
+                  .filter(
+                    (event) =>
+                      event.eventType.includes("handoff") ||
+                      event.eventType.includes("routed") ||
+                      event.eventType.includes("routing")
+                  )
+                  .map((event) => (
+                    <div key={event.id} className="text-sm">
+                      <span className="font-medium">{event.eventType}</span>
+                      <span className="ml-2 text-muted-foreground">{event.createdAt}</span>
+                      {event.payload?.intent != null && (
+                        <span className="ml-2 text-muted-foreground">{String(event.payload.intent)} intent detected</span>
+                      )}
+                      {event.payload?.destination_agent_id != null && (
+                        <span className="ml-2 text-muted-foreground">
+                          agent {String(event.payload.destination_agent_id)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                {data.handoffs?.map((handoff) => (
+                  <div key={String(handoff.id)} className="text-sm">
+                    <span className="font-medium">Context transferred</span>
+                    <span className="ml-2 text-muted-foreground">{String(handoff.status)}</span>
+                    {handoff.reason != null && (
+                      <span className="ml-2 text-muted-foreground">{String(handoff.reason)}</span>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           {data.events.length > 0 && (
             <Card className="mt-6">

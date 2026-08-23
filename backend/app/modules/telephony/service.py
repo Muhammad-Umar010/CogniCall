@@ -187,6 +187,9 @@ class TelephonyService:
                         dedup_key=f"telephony-terminal:{call.id}:{applied}",
                     )
             schedule_intelligence_processing(call.id, call.tenant_id)
+            from app.modules.execution.worker import schedule_resume_for_call
+
+            schedule_resume_for_call(call.id, call.tenant_id)
         return True
 
     async def get_configuration_status(self) -> dict:
@@ -337,6 +340,7 @@ class TelephonyService:
         from_number = params.get("From", "")
         agent = await self._telephony_repo.find_agent_by_phone(to_number)
         campaign_id = None
+        workforce_id = None
         from app.modules.campaigns.state import CALLABLE_AGENT_STATUSES, is_operational
         from app.modules.crm.phone import normalize_phone
         from app.repositories.campaign import (
@@ -365,6 +369,27 @@ class TelephonyService:
             )
         if campaign is not None and is_operational(campaign.status):
             campaign_id = campaign.id
+            try:
+                from app.core.exceptions.handlers import NotFoundError
+                from app.modules.workforce.schemas import RouteRequest
+                from app.modules.workforce.service import WorkforceService
+
+                routed = await WorkforceService(self._db, campaign.tenant_id).route(
+                    campaign.workforce_id,
+                    RouteRequest(
+                        campaign_id=campaign.id,
+                        phone_number=from_number,
+                        language=campaign.language,
+                    ),
+                )
+                if routed.selected_agent_id is not None:
+                    agent_repo = AgentRepository(self._db, campaign.tenant_id)
+                    routed_agent = await agent_repo.get_by_id(routed.selected_agent_id)
+                    if routed_agent is not None:
+                        agent = routed_agent
+                        workforce_id = routed.workforce_id
+            except NotFoundError:
+                logger.info("No active workforce for inbound routing; using campaign agent")
             if agent is None and campaign.agent_id is not None:
                 agent_repo = AgentRepository(self._db, campaign.tenant_id)
                 agent = await agent_repo.get_by_id(campaign.agent_id)
@@ -393,6 +418,7 @@ class TelephonyService:
             provider_call_id=provider_call_id or None,
             ringing_at=now,
             campaign_id=campaign_id,
+            workforce_id=workforce_id,
         )
         self._db.add(call)
         await self._db.flush()

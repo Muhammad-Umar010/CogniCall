@@ -27,6 +27,8 @@ class ConversationMetadata:
     is_practice: bool = False
     practice_session_id: str | None = None
     facts: dict[str, str] | None = None
+    handoff_summary: str | None = None
+    current_intent: str | None = None
 
 
 class ConversationStore:
@@ -68,6 +70,8 @@ class ConversationStore:
             is_practice=is_practice,
             practice_session_id=practice_session_id,
             facts={},
+            handoff_summary=None,
+            current_intent=None,
         )
         redis = await get_redis()
         await redis.set(
@@ -162,6 +166,33 @@ class ConversationStore:
         rebuilt.extend(recent)
         for message in rebuilt:
             await self.append_message(conversation_id, message)
+
+    async def apply_handoff(
+        self,
+        conversation_id: str,
+        *,
+        agent_id: str | None,
+        authorized_tools: list[str] | None,
+        prompt: str,
+        intent: str | None = None,
+    ) -> None:
+        meta = await self.get_metadata(conversation_id)
+        if agent_id:
+            meta.agent_id = agent_id
+        if authorized_tools is not None:
+            meta.authorized_tools = authorized_tools
+        meta.handoff_summary = prompt
+        meta.current_intent = intent
+        redis = await get_redis()
+        await redis.set(
+            self._meta_key(conversation_id),
+            json.dumps(asdict(meta)),
+            ex=settings.CONVERSATION_TTL_SECONDS,
+        )
+        await self.append_message(
+            conversation_id,
+            LLMMessage(role="system", content=prompt),
+        )
 
     async def delete(self, conversation_id: str) -> None:
         redis = await get_redis()

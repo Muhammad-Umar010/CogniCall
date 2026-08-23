@@ -74,11 +74,23 @@ class AgentService:
                 data.model_dump(exclude_unset=True),
             )
             or None,
+            capabilities=data.capabilities,
+            supported_languages=data.supported_languages,
+            knowledge_domains=data.knowledge_domains,
+            max_concurrency=data.max_concurrency or 1,
+            availability=data.availability or "available",
+            routing_priority=data.routing_priority if data.routing_priority is not None else 50,
         )
         created = await self._repo.create(agent)
         from app.modules.campaigns.service import CampaignService
+        from app.modules.workforce.capabilities import normalize_capabilities
+        from app.repositories.workforce import AgentCapabilityRepository
 
         await CampaignService(self._db, self._tenant_id)._ensure_default_tools(created.id)
+        if data.capabilities:
+            await AgentCapabilityRepository(self._db, self._tenant_id).replace_for_agent(
+                created.id, normalize_capabilities(data.capabilities)
+            )
         return self._to_response(created)
 
     async def get_agent(self, agent_id: UUID) -> AgentResponse:
@@ -101,6 +113,13 @@ class AgentService:
         if "speaking_style" in voice_updates and "conversation_style" not in updates:
             updates["conversation_style"] = voice_updates["speaking_style"]
         await self._repo.update_fields(agent, **updates)
+        if "capabilities" in data.model_dump(exclude_unset=True):
+            from app.modules.workforce.capabilities import normalize_capabilities
+            from app.repositories.workforce import AgentCapabilityRepository
+
+            await AgentCapabilityRepository(self._db, self._tenant_id).replace_for_agent(
+                agent.id, normalize_capabilities(agent.capabilities)
+            )
         return self._to_response(agent)
 
     async def delete_agent(self, agent_id: UUID) -> None:

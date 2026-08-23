@@ -26,6 +26,12 @@ class AgentCreateRequest(BaseModel):
     max_call_duration_seconds: int | None = None
     business_rules: dict | None = None
     operating_config: dict | None = None
+    capabilities: list[str] | None = None
+    supported_languages: list[str] | None = None
+    knowledge_domains: list[str] | None = None
+    max_concurrency: int | None = Field(default=None, ge=1, le=100)
+    availability: str | None = None
+    routing_priority: int | None = Field(default=None, ge=0, le=100)
 
 
 class AgentUpdateRequest(BaseModel):
@@ -49,6 +55,12 @@ class AgentUpdateRequest(BaseModel):
     business_rules: dict | None = None
     operating_config: dict | None = None
     phone_number: str | None = None
+    capabilities: list[str] | None = None
+    supported_languages: list[str] | None = None
+    knowledge_domains: list[str] | None = None
+    max_concurrency: int | None = Field(default=None, ge=1, le=100)
+    availability: str | None = None
+    routing_priority: int | None = Field(default=None, ge=0, le=100)
 
 
 class AgentResponse(TimestampSchema):
@@ -71,6 +83,12 @@ class AgentResponse(TimestampSchema):
     operating_config: dict | None = None
     published_at: datetime | None = None
     current_version: int = 0
+    capabilities: list | None = None
+    supported_languages: list | None = None
+    knowledge_domains: list | None = None
+    max_concurrency: int = 1
+    availability: str = "available"
+    routing_priority: int = 50
 
     @property
     def speaking_style(self) -> str | None:

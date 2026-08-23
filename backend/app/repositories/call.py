@@ -51,3 +51,23 @@ class CallRepository(BaseRepository[Call]):
         query = self._scoped_query().where(Call.status == status)
         result = await self._db.execute(query)
         return list(result.scalars().all())
+
+    async def count_active_for_agent(self, agent_id: UUID) -> int:
+        query = select(func.count()).select_from(Call).where(
+            Call.tenant_id == self._tenant_id,
+            Call.agent_id == agent_id,
+            Call.is_practice.is_(False),
+            Call.status.in_(("queued", "initiating", "initiated", "ringing", "in_progress")),
+        )
+        result = await self._db.execute(query)
+        return int(result.scalar_one())
+
+    async def list_recent_by_phone(self, phone_number: str, limit: int = 5) -> list[Call]:
+        query = (
+            self._scoped_query()
+            .where(Call.phone_number == phone_number, Call.is_practice.is_(False))
+            .order_by(Call.created_at.desc())
+            .limit(limit)
+        )
+        result = await self._db.execute(query)
+        return list(result.scalars().all())

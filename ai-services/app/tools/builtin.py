@@ -205,6 +205,19 @@ class CheckOperatingHoursTool(BackendDelegatedTool):
         )
 
 
+class SendNotificationTool(BackendDelegatedTool):
+    def __init__(self) -> None:
+        super().__init__(
+            "send_notification",
+            "Send confirmation via configured webhook/email/SMS. Returns configuration_required if unset.",
+            properties={
+                "message": {"type": "string", "description": "Notification body"},
+                "channel": {"type": "string", "description": "email, sms, or webhook"},
+            },
+            required=["message"],
+        )
+
+
 class HttpBusinessActionTool(BackendDelegatedTool):
     def __init__(self) -> None:
         super().__init__(

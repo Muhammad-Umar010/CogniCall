@@ -115,6 +115,7 @@ def build_default_registry() -> ToolRegistry:
         OrderLookupTool,
         RecordCallOutcomeTool,
         TransferCallTool,
+        SendNotificationTool,
     )
     from app.tools.knowledge import KnowledgeSearchTool
 
@@ -133,6 +134,7 @@ def build_default_registry() -> ToolRegistry:
         CreateSupportRequestTool,
         CheckOperatingHoursTool,
         HttpBusinessActionTool,
+        SendNotificationTool,
         CustomerLookupTool,
         AccountLookupTool,
     ):
