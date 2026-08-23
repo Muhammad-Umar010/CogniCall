@@ -347,6 +347,15 @@ from app.models.enterprise import (  # noqa: E402
     AutonomousWorkflowStep,
     AutonomousWorkflowEvent,
     AutonomousWorkflowAction,
+    Customer,
+    CustomerLifecycle,
+    CustomerLifecycleEvent,
+    CustomerMemory,
+    CustomerPreference,
+    CustomerJourney,
+    CustomerJourneyStep,
+    CustomerFollowup,
+    CustomerInteraction,
 )
 
 __all__ = [
@@ -411,4 +420,13 @@ __all__ = [
     "AutonomousWorkflowStep",
     "AutonomousWorkflowEvent",
     "AutonomousWorkflowAction",
+    "Customer",
+    "CustomerLifecycle",
+    "CustomerLifecycleEvent",
+    "CustomerMemory",
+    "CustomerPreference",
+    "CustomerJourney",
+    "CustomerJourneyStep",
+    "CustomerFollowup",
+    "CustomerInteraction",
 ]

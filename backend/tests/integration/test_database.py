@@ -64,6 +64,15 @@ EXPECTED_TABLES = {
         "autonomous_workflow_steps",
         "autonomous_workflow_events",
         "autonomous_workflow_actions",
+        "customers",
+        "customer_lifecycles",
+        "customer_lifecycle_events",
+        "customer_memories",
+        "customer_preferences",
+        "customer_journeys",
+        "customer_journey_steps",
+        "customer_followups",
+        "customer_interactions",
     }
 
 EXPECTED_INDEXES = {
@@ -114,6 +123,19 @@ EXPECTED_INDEXES = {
     "ix_autonomous_workflows_tenant_status",
     "ix_autonomous_workflow_steps_tenant_workflow",
     "ix_autonomous_workflow_events_tenant_created",
+    "ix_customers_tenant_id",
+    "ix_customers_tenant_phone",
+    "ix_customer_lifecycles_tenant_state",
+    "ix_customer_lifecycle_events_customer",
+    "ix_customer_memories_tenant_customer",
+    "ix_customer_preferences_tenant",
+    "ix_customer_journeys_tenant_status",
+    "ix_customer_journeys_tenant_customer",
+    "ix_customer_journeys_scheduled",
+    "ix_customer_journey_steps_journey",
+    "ix_customer_followups_tenant_status",
+    "ix_customer_followups_due",
+    "ix_customer_interactions_tenant_customer",
 }
 
 EXPECTED_CONSTRAINTS = {
@@ -149,6 +171,16 @@ EXPECTED_CONSTRAINTS = {
     "uq_autonomous_workflow_steps_idempotency",
     "uq_autonomous_workflow_events_dedup",
     "uq_autonomous_workflow_actions_idempotency",
+    "uq_customers_tenant_phone",
+    "uq_customer_lifecycles_customer",
+    "uq_customer_lifecycle_events_dedup",
+    "uq_customer_memories_key",
+    "uq_customer_preferences_customer",
+    "uq_customer_journeys_idempotency",
+    "uq_customer_journey_steps_seq",
+    "uq_customer_journey_steps_idempotency",
+    "uq_customer_followups_idempotency",
+    "uq_customer_interactions_dedup",
 }
 
 
@@ -181,7 +213,7 @@ async def _verify_database_schema() -> None:
     assert not missing_tables, f"Missing tables: {missing_tables}"
     assert not missing_indexes, f"Missing indexes: {missing_indexes}"
     assert not missing_constraints, f"Missing constraints: {missing_constraints}"
-    assert version == "017_phase19_auto_exec"
+    assert version == "018_phase20_lifecycle"
 
 
 def test_database_schema_and_migrations():

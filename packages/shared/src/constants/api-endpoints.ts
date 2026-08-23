@@ -157,7 +157,7 @@ export const API_ENDPOINTS = {
     EXPERIMENTS: (id: string) => `/workforce/${id}/experiments`,
     RECOMMENDATIONS: (id: string) => `/workforce/${id}/optimization/recommendations`,
   },
-  EXECUTION: {
+    EXECUTION: {
     WORKFLOWS: "/operations/workflows",
     STATISTICS: "/operations/workflows/statistics",
     GET: (id: string) => `/operations/workflows/${id}`,
@@ -165,6 +165,21 @@ export const API_ENDPOINTS = {
     CANCEL: (id: string) => `/operations/workflows/${id}/cancel`,
     RETRY: (id: string) => `/operations/workflows/${id}/retry`,
     RESUME: (id: string) => `/operations/workflows/${id}/resume`,
+  },
+  CUSTOMERS: {
+    LIST: "/customers",
+    CREATE: "/customers",
+    STATISTICS: "/customers/statistics",
+    GET: (id: string) => `/customers/${id}`,
+    LIFECYCLE: (id: string) => `/customers/${id}/lifecycle`,
+    LIFECYCLE_HISTORY: (id: string) => `/customers/${id}/lifecycle/history`,
+    MEMORIES: (id: string) => `/customers/${id}/memories`,
+    MEMORY: (id: string, memoryId: string) => `/customers/${id}/memories/${memoryId}`,
+    PREFERENCES: (id: string) => `/customers/${id}/preferences`,
+    JOURNEYS: (id: string) => `/customers/${id}/journeys`,
+    JOURNEY: (id: string) => `/customers/journeys/${id}`,
+    FOLLOWUPS: (id: string) => `/customers/${id}/followups`,
+    FOLLOWUP_CANCEL: (id: string) => `/customers/followups/${id}/cancel`,
   },
   DOCUMENTS: {
     LIST: "/documents",

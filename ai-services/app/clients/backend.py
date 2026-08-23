@@ -115,3 +115,28 @@ class BackendClient:
         if response.status_code >= 400:
             raise ValidationError(f"Workflow create error: HTTP {response.status_code}")
         return response.json()
+
+    async def get_customer_context(
+        self,
+        *,
+        tenant_id: str,
+        phone_number: str | None = None,
+        customer_id: str | None = None,
+        call_id: str | None = None,
+    ) -> dict[str, Any]:
+        url = f"{self._base_url}/api/v1/internal/customers/context"
+        params: dict[str, str] = {"tenant_id": tenant_id}
+        if phone_number:
+            params["phone_number"] = phone_number
+        if customer_id:
+            params["customer_id"] = customer_id
+        if call_id:
+            params["call_id"] = call_id
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.get(url, params=params, headers=self._headers())
+        except httpx.HTTPError as exc:
+            raise ValidationError(f"Customer context failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ValidationError(f"Customer context error: HTTP {response.status_code}")
+        return response.json()

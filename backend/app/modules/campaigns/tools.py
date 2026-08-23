@@ -168,6 +168,29 @@ class ToolExecutor:
             await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
             return payload
 
+        if tool_id == "send_notification":
+            from uuid import UUID as _UUID
+            from app.modules.customers.service import CustomerService
+
+            channel = str(arguments.get("channel") or arguments.get("medium") or "sms")
+            phone = arguments.get("phone") or arguments.get("phone_number") or arguments.get("to")
+            raw_customer_id = arguments.get("customer_id")
+            customer_id = _UUID(str(raw_customer_id)) if raw_customer_id else None
+            check = await CustomerService(self._db, self._tenant_id).check_outbound(
+                phone_number=str(phone) if phone else None,
+                channel=channel,
+                customer_id=customer_id,
+                call_id=call_id,
+            )
+            if not check.get("allowed", True):
+                payload = self._fail(
+                    tool_id,
+                    "consent_blocked",
+                    check.get("reason") or "communication blocked",
+                )
+                await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
+                return payload
+
         execution_id = uuid.uuid4()
         arguments_hash = hashlib.sha256(
             json.dumps(arguments, sort_keys=True, default=str).encode()

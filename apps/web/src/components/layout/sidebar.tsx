@@ -18,6 +18,7 @@ import {
   Radio,
   Settings,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "@/lib/constants";
@@ -38,6 +39,7 @@ const ICONS = {
   Settings,
   Activity,
   Sparkles,
+  Users,
 } as const;
 
 export function Sidebar() {

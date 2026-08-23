@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -38,6 +39,7 @@ from app.repositories.execution import (
 
 HUMAN_TOOLS = frozenset({"exceptional_fallback", "transfer_call"})
 MAX_CYCLES = 24
+logger = logging.getLogger(__name__)
 
 
 def _hash_key(*parts: str) -> str:
@@ -468,6 +470,7 @@ class ExecutionService:
         workflow.completed_at = datetime.now(UTC)
         await self._set_status(workflow, "completed")
         await self._emit(workflow, "workflow.completed", payload={"outcome": outcome})
+        await self._notify_customer(workflow, "customer.workflow_completed", outcome)
 
     async def _fail(self, workflow: AutonomousWorkflow, reason: str) -> None:
         workflow.error_information = reason
@@ -478,6 +481,35 @@ class ExecutionService:
             workflow.human_intervened = True
         await self._set_status(workflow, "failed")
         await self._emit(workflow, "workflow.failed", payload={"reason": reason})
+        await self._notify_customer(workflow, "customer.workflow_failed", reason)
+
+    async def _notify_customer(self, workflow: AutonomousWorkflow, event_type: str, outcome: str) -> None:
+        extra = workflow.extra or {}
+        customer_id = extra.get("customer_id")
+        if not customer_id:
+            return
+        from uuid import UUID as _UUID
+        from app.modules.customers.events import emit_customer_event
+        from app.modules.customers.service import CustomerService
+
+        cid = _UUID(str(customer_id))
+        await emit_customer_event(
+            self._db,
+            tenant_id=self._tenant_id,
+            customer_id=cid,
+            event_type=event_type,
+            workflow_id=workflow.id,
+            journey_id=_UUID(str(extra["journey_id"])) if extra.get("journey_id") else None,
+            source="system",
+            outcome=outcome,
+            payload={"workflow_id": str(workflow.id), "status": workflow.status},
+            dedup_key=f"{event_type}:{workflow.id}",
+        )
+        if extra.get("journey_id") and event_type == "customer.workflow_completed":
+            try:
+                await CustomerService(self._db, self._tenant_id).advance_journey(_UUID(str(extra["journey_id"])))
+            except Exception:
+                logger.exception("Failed to advance journey after workflow %s", workflow.id)
 
     async def _set_status(self, workflow: AutonomousWorkflow, target: str) -> None:
         try:

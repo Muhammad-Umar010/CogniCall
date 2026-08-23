@@ -48,6 +48,15 @@ from app.models.enterprise import (  # noqa: F401
     AutonomousWorkflowStep,
     AutonomousWorkflowEvent,
     AutonomousWorkflowAction,
+    Customer,
+    CustomerLifecycle,
+    CustomerLifecycleEvent,
+    CustomerMemory,
+    CustomerPreference,
+    CustomerJourney,
+    CustomerJourneyStep,
+    CustomerFollowup,
+    CustomerInteraction,
 )
 
 config = context.config

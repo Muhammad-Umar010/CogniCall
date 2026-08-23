@@ -14,6 +14,7 @@ from app.services.conversation import ConversationStore
 from app.workforce.capabilities import detect_required_capabilities
 from app.workforce.handoff import build_handoff_prompt
 from app.execution.planner import compact_workflow_context, customer_safe_progress, should_create_workflow
+from app.customers.planner import compact_customer_context
 
 
 class ConversationOrchestrator:
@@ -85,6 +86,28 @@ class ConversationOrchestrator:
                     meta = await self._conversations.get_metadata(conversation_id)
             except Exception:
                 yield {"type": "agent_handoff", "status": "failed", "reason": "handoff_request_failed"}
+        if tenant_id and call_id and hasattr(self._backend, "get_customer_context") and not (meta.facts or {}).get("customer_id"):
+            try:
+                context = await self._backend.get_customer_context(tenant_id=tenant_id, call_id=call_id)
+                facts = {**(meta.facts or {})}
+                customer = (context or {}).get("customer") or {}
+                if customer.get("id"):
+                    facts["customer_id"] = str(customer["id"])
+                await self._conversations.update_facts(conversation_id, facts)
+                prompt = compact_customer_context(context or {})
+                if prompt:
+                    await self._conversations.apply_handoff(
+                        conversation_id,
+                        agent_id=agent_id or meta.agent_id,
+                        authorized_tools=authorized_tools,
+                        prompt=prompt,
+                        intent=detected.get("intent"),
+                    )
+                    messages = await self._conversations.get_messages(conversation_id)
+                    meta = await self._conversations.get_metadata(conversation_id)
+                yield {"type": "customer_context", "customer_id": facts.get("customer_id")}
+            except Exception:
+                yield {"type": "customer_context", "status": "unavailable"}
         if should_create_workflow(user_message) and tenant_id and not (meta.facts or {}).get("workflow_id"):
             try:
                 workflow = await self._backend.create_workflow(

@@ -4,6 +4,8 @@ const config = {
   setupFilesAfterEnv: ["<rootDir>/src/__tests__/setup.ts"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
+    "^@cognicall/shared$": "<rootDir>/../../packages/shared/src/index.ts",
+    "^@cognicall/shared$": "<rootDir>/../../packages/shared/src/index.ts",
   },
   testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/"],
   testMatch: [

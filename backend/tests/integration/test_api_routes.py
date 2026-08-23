@@ -39,3 +39,10 @@ def test_api_v1_execution_workflows_requires_auth(client):
     assert response.status_code == 401
     response = client.get("/api/v1/operations/workflows/statistics")
     assert response.status_code == 401
+
+
+def test_api_v1_customers_requires_auth(client):
+    response = client.get("/api/v1/customers")
+    assert response.status_code == 401
+    response = client.get("/api/v1/customers/statistics")
+    assert response.status_code == 401

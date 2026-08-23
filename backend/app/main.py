@@ -36,11 +36,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     from app.modules.execution.worker import start_execution_worker
 
     await start_execution_worker()
+    from app.modules.customers.worker import start_customer_worker
+
+    await start_customer_worker()
     yield
     from app.modules.websocket.service import stop_redis_subscriber
     from app.modules.campaigns.worker import stop_campaign_worker
     from app.modules.execution.worker import stop_execution_worker
+    from app.modules.customers.worker import stop_customer_worker
 
+    await stop_customer_worker()
     await stop_execution_worker()
     await stop_campaign_worker()
 

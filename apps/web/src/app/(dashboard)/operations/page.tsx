@@ -13,6 +13,7 @@ import {
   listKnowledgeGaps,
 } from "@/lib/api/services/reliability";
 import { getExecutionStatistics } from "@/lib/api/services/execution";
+import { getCustomerStatistics } from "@/lib/api/services/customers";
 import { ROUTES } from "@/lib/constants";
 import Link from "next/link";
 
@@ -25,14 +26,15 @@ function statusVariant(status: string) {
 
 export default function OperationsPage() {
   const fetchAll = useCallback(async (token: string) => {
-    const [overview, circuits, providers, gaps, execution] = await Promise.all([
+    const [overview, circuits, providers, gaps, execution, customers] = await Promise.all([
       getOperationsOverview(token),
       listCircuits(token),
       listProviderHealth(token),
       listKnowledgeGaps(token),
       getExecutionStatistics(token).catch(() => null),
+      getCustomerStatistics(token).catch(() => null),
     ]);
-    return { overview, circuits, providers, gaps, execution };
+    return { overview, circuits, providers, gaps, execution, customers };
   }, []);
   const { data, loading, error, refresh } = useAsyncQuery(fetchAll);
 
@@ -209,6 +211,26 @@ export default function OperationsPage() {
                 <p>Action success rate {Math.round(data.execution.action_success_rate * 100)}%</p>
                 <p>Recovery rate {Math.round(data.execution.recovery_rate * 100)}%</p>
                 <p>Human dependency rate {Math.round(data.execution.human_dependency_rate * 100)}%</p>
+              </CardContent>
+            </Card>
+          )}
+          {data.customers && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Customer journeys</CardTitle>
+                <Link href={ROUTES.CUSTOMERS} className="text-sm text-primary">
+                  View customers
+                </Link>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-sm text-muted-foreground md:grid-cols-4">
+                <p>Customers {data.customers.customers}</p>
+                <p>Blocked communications {data.customers.blocked_communications}</p>
+                <p>Journey completion {Math.round(data.customers.journey_completion_rate * 100)}%</p>
+                <p>Follow-up success {Math.round(data.customers.followup_success_rate * 100)}%</p>
+                <p>Unresolved customers {Math.round(data.customers.unresolved_customer_rate * 100)}%</p>
+                <p>Lifecycle conversion {Math.round(data.customers.lifecycle_conversion_rate * 100)}%</p>
+                <p>Active journeys {(data.customers.active_journeys ?? []).length}</p>
+                <p>Upcoming follow-ups {(data.customers.upcoming_followups ?? []).length}</p>
               </CardContent>
             </Card>
           )}

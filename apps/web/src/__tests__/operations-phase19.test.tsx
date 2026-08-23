@@ -91,6 +91,23 @@ jest.mock("@/lib/api/services/reliability", () => ({
   listKnowledgeGaps: jest.fn().mockResolvedValue([]),
 }));
 
+jest.mock("@/lib/api/services/customers", () => ({
+  getCustomerStatistics: jest.fn().mockResolvedValue({
+    customers: 4,
+    lifecycle_counts: { interested: 2, converted: 1, new: 1 },
+    journey_counts: { active: 1, waiting: 1, completed: 2 },
+    followup_counts: { scheduled: 1, completed: 1 },
+    blocked_communications: 1,
+    opted_out_customers: 0,
+    journey_completion_rate: 0.5,
+    followup_success_rate: 0.5,
+    unresolved_customer_rate: 0.5,
+    lifecycle_conversion_rate: 0.25,
+    active_journeys: [{ id: "j1" }],
+    upcoming_followups: [{ id: "f1" }],
+  }),
+}));
+
 describe("Phase 19 operations workflows UI", () => {
   it("shows workflow analytics on operations", async () => {
     render(<OperationsPage />);
@@ -98,6 +115,9 @@ describe("Phase 19 operations workflows UI", () => {
     expect(screen.getByText(/Autonomous resolution rate/i)).toBeInTheDocument();
     expect(screen.getByText(/Human dependency rate/i)).toBeInTheDocument();
     expect(screen.getByText("View workflows")).toBeInTheDocument();
+    expect(screen.getByText("Customer journeys")).toBeInTheDocument();
+    expect(screen.getByText(/Blocked communications 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Journey completion 50%/i)).toBeInTheDocument();
   });
 
   it("renders workflow list states and source", async () => {

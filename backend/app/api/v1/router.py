@@ -27,6 +27,8 @@ from app.modules.workforce.router import router as workforce_router
 from app.modules.workforce.internal_router import router as workforce_internal_router
 from app.modules.execution.router import router as execution_router
 from app.modules.execution.internal_router import router as execution_internal_router
+from app.modules.customers.router import router as customers_router
+from app.modules.customers.internal_router import router as customers_internal_router
 
 api_v1_router = APIRouter()
 
@@ -54,4 +56,6 @@ api_v1_router.include_router(workforce_router, prefix="/workforce", tags=["Workf
 api_v1_router.include_router(workforce_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(execution_router, prefix="/operations", tags=["Autonomous Operations"])
 api_v1_router.include_router(execution_internal_router, prefix="/internal", tags=["Internal"])
+api_v1_router.include_router(customers_router, prefix="/customers", tags=["Customers"])
+api_v1_router.include_router(customers_internal_router, prefix="/internal", tags=["Internal"])
 api_v1_router.include_router(websocket_router, prefix="/ws", tags=["WebSocket"])

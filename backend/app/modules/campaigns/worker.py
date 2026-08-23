@@ -107,6 +107,21 @@ async def _dial_campaign(db, campaign: Campaign) -> int:
     placed = 0
     for contact in contacts:
         try:
+            from app.modules.customers.service import CustomerService
+
+            check = await CustomerService(db, campaign.tenant_id).check_outbound(
+                phone_number=contact.phone_number,
+                channel="voice",
+            )
+            if not check.get("allowed", True):
+                reason = check.get("reason") or "communication blocked"
+                contact.last_outcome = reason
+                if reason in {"opted_out", "do_not_contact", "voice_opt_out"}:
+                    contact.status = "opted_out"
+                else:
+                    contact.status = "retry_pending"
+                await db.flush()
+                continue
             call = await CallService(db, campaign.tenant_id).initiate_outbound(
                 OutboundCallRequest(
                     agent_id=agent_id,
