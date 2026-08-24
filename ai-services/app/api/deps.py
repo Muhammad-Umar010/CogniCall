@@ -1,5 +1,6 @@
 """FastAPI dependencies."""
 
+import hmac
 from typing import Annotated
 
 from fastapi import Depends, Header
@@ -26,8 +27,10 @@ def reset_ai_service() -> None:
 async def verify_internal_token(
     x_internal_token: Annotated[str | None, Header()] = None,
 ) -> None:
-    """Require X-Internal-Token when INTERNAL_API_KEY is configured."""
-    if not settings.INTERNAL_API_KEY:
-        return
-    if not x_internal_token or x_internal_token != settings.INTERNAL_API_KEY:
+    """Require a configured INTERNAL_API_KEY on every AI-services request."""
+    expected = (settings.INTERNAL_API_KEY or "").strip()
+    if not expected:
+        raise UnauthorizedError("Internal API key is not configured")
+    provided = (x_internal_token or "").strip()
+    if not provided or not hmac.compare_digest(provided, expected):
         raise UnauthorizedError("Invalid or missing X-Internal-Token header")

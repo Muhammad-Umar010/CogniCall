@@ -74,7 +74,7 @@ class AgentService:
             "fallback_enabled": fallback_enabled,
             "is_practice": is_practice,
             "practice_session_id": practice_session_id,
-            "authorized_tools": authorized_tools or [],
+            "authorized_tools": authorized_tools,
         }
 
     async def execute_turn(
@@ -177,7 +177,7 @@ class AgentService:
         while result.tool_calls and enable_tools and rounds < max_tool_rounds:
             rounds += 1
             for tc in result.tool_calls:
-                if allowed and tc.name not in allowed:
+                if tc.name not in allowed:
                     from app.tools.base import ToolResult
 
                     tr = ToolResult(
@@ -309,7 +309,7 @@ class AgentService:
                 rounds += 1
                 for tc in result.tool_calls:
                     yield {"type": "tool_start", "name": tc.name, "tool_call_id": tc.id}
-                    if allowed and tc.name not in allowed:
+                    if tc.name not in allowed:
                         from app.tools.base import ToolResult
 
                         tr = ToolResult(

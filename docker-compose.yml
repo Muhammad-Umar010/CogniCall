@@ -46,7 +46,7 @@ services:
       - AI_SERVICES_URL=http://ai-services:8001
       - TELEPHONY_WEBHOOK_BASE_URL=${TELEPHONY_WEBHOOK_BASE_URL:-http://localhost:8000}
       - AI_SERVICES_WS_URL=${AI_SERVICES_WS_URL:-ws://localhost:8001}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-to-a-secure-random-string}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     env_file:
       - .env
     depends_on:
@@ -71,7 +71,7 @@ services:
       - REDIS_URL=redis://redis:6379/1
       - PROMPTS_DIR=/app/prompts
       - BACKEND_URL=http://backend:8000
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-to-a-secure-random-string}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     env_file:
       - .env
     volumes:

@@ -71,12 +71,17 @@ class AuthService:
         user_repo = UserRepository(self._db, tenant_id=uuid.UUID(int=0))
         user = await user_repo.get_by_email(data.email.lower())
         if user is None or not verify_password(data.password, user.hashed_password):
+            from app.core.security.audit import log_security_event
+
+            log_security_event("authentication_failed", reason="invalid_credentials")
             raise UnauthorizedError("Invalid email or password")
         if not user.is_active:
             raise UnauthorizedError("Account is inactive")
         return await self._issue_tokens(user)
 
     async def refresh(self, data: TokenRefreshRequest) -> TokenResponse:
+        if not data.refresh_token:
+            raise UnauthorizedError("Invalid or expired refresh token")
         payload = await validate_refresh_token(data.refresh_token)
         if payload is None:
             raise UnauthorizedError("Invalid or expired refresh token")

@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
 
 from app.core.logging.setup import get_logger
+from app.core.security.audit import log_security_event
 from app.core.security.jwt import decode_token
 
 router = APIRouter()
@@ -44,14 +45,31 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+def _token_from_socket(websocket: WebSocket, token: str | None) -> str | None:
+    from app.core.security.cookies import ACCESS_COOKIE
+
+    cookie_token = websocket.cookies.get(ACCESS_COOKIE)
+    if cookie_token:
+        return cookie_token
+    auth = websocket.headers.get("authorization") or websocket.headers.get("Authorization")
+    if auth and auth.lower().startswith("bearer "):
+        return auth.split(" ", 1)[1].strip()
+    return token
+
+
 def _authenticate_ws(token: str | None, tenant_id: str) -> bool:
     if not token:
+        log_security_event("websocket_rejected", reason="missing_token")
         return False
     payload = decode_token(token)
     if payload is None or payload.get("type") != "access":
+        log_security_event("websocket_rejected", reason="invalid_token")
         return False
     token_tenant = payload.get("tenant_id")
-    return token_tenant == tenant_id
+    if token_tenant != tenant_id:
+        log_security_event("websocket_rejected", reason="cross_tenant")
+        return False
+    return True
 
 
 @router.websocket("/calls/{tenant_id}")
@@ -61,7 +79,7 @@ async def call_events_ws(
     token: str | None = Query(None),
 ) -> None:
     """WebSocket endpoint for live call events."""
-    if not _authenticate_ws(token, tenant_id):
+    if not _authenticate_ws(_token_from_socket(websocket, token), tenant_id):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     await manager.connect(websocket, tenant_id)
@@ -89,7 +107,7 @@ async def dashboard_ws(
     token: str | None = Query(None),
 ) -> None:
     """WebSocket endpoint for real-time dashboard metrics."""
-    if not _authenticate_ws(token, tenant_id):
+    if not _authenticate_ws(_token_from_socket(websocket, token), tenant_id):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     await manager.connect(websocket, tenant_id)

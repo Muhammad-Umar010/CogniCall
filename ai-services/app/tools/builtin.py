@@ -51,8 +51,8 @@ class BackendDelegatedTool(Tool):
         tenant_id = ctx.get("tenant_id")
         if not tenant_id:
             raise RuntimeError(f"Tool '{self._name}' requires tenant context.")
-        authorized = set(ctx.get("authorized_tools") or [])
-        if authorized and self._name not in authorized and self._name != "knowledge_search":
+        authorized = ctx.get("authorized_tools")
+        if authorized is not None and self._name not in set(authorized):
             raise RuntimeError(f"Tool '{self._name}' is not authorized for this agent.")
         client = BackendClient()
         result = await client.execute_tool(

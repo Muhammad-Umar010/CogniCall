@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 from collections import defaultdict
 from typing import Any
 from unittest.mock import patch
+
+os.environ.setdefault("INTERNAL_API_KEY", "test-internal-key")
+os.environ.setdefault("AUTH_RATE_LIMIT_DISABLED", "true")
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -223,7 +227,11 @@ async def client(fake_redis: FakeRedis, mock_llm: MockLLMProvider, mock_stt: Moc
     set_providers(llm=mock_llm, stt=mock_stt, tts=mock_tts)
     with patch("app.services.conversation.get_redis", return_value=fake_redis):
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        async with AsyncClient(
+            transport=transport,
+            base_url="http://test",
+            headers={"X-Internal-Token": "test-internal-key"},
+        ) as ac:
             yield ac
     reset_providers()
     reset_ai_service()

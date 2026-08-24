@@ -3,12 +3,13 @@
 from typing import Annotated, Callable
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database.session import get_db
 from app.core.exceptions.handlers import ForbiddenError
+from app.core.security.cookies import ACCESS_COOKIE
 from app.core.security.jwt import decode_token
 from app.models import User
 from app.repositories.user import UserRepository
@@ -19,12 +20,16 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
 async def get_current_user_id(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security_scheme)],
 ) -> str:
-    """Extract authenticated user ID from JWT bearer token."""
-    if credentials is None:
+    """Extract authenticated user ID from JWT bearer token or HttpOnly cookie."""
+    token = credentials.credentials if credentials is not None else None
+    if not token:
+        token = request.cookies.get(ACCESS_COOKIE)
+    if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    payload = decode_token(credentials.credentials)
+    payload = decode_token(token)
     if payload is None or payload.get("type") != "access":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
     user_id = payload.get("sub")

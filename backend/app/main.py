@@ -8,11 +8,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_v1_router
-from app.core.config.settings import settings
+from app.core.config.settings import get_settings, settings
 from app.core.database.session import close_db, init_db
 from app.core.exceptions.registration import register_exception_handlers
 from app.core.logging.setup import get_logger, setup_logging
 from app.core.redis.client import close_redis
+from app.core.security.secrets import validate_runtime_secrets
 from app.middleware.audit_log import AuditLogMiddleware
 from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.tenant_context import TenantContextMiddleware
@@ -24,7 +25,14 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan: startup and shutdown hooks."""
     setup_logging()
-    logger.info("Starting CogniCall API", env=settings.APP_ENV)
+    runtime = get_settings()
+    validate_runtime_secrets(
+        app_env=runtime.APP_ENV,
+        jwt_secret=runtime.JWT_SECRET_KEY,
+        internal_api_key=runtime.INTERNAL_API_KEY,
+        cors_origins=runtime.CORS_ORIGINS,
+    )
+    logger.info("Starting CogniCall API", env=runtime.APP_ENV)
     Path(settings.DOCUMENTS_UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
     await init_db()
     from app.modules.websocket.service import start_redis_subscriber
@@ -72,12 +80,23 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Internal-Token"],
     )
     app.add_middleware(AuditLogMiddleware)
     app.add_middleware(TenantContextMiddleware)
     app.add_middleware(RequestIDMiddleware)
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
+        if settings.APP_ENV in {"production", "staging"}:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
 
     app.include_router(api_v1_router, prefix="/api/v1")
 

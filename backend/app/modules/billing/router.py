@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.modules.billing.schemas import (
     CheckoutRequest,
     CheckoutResponse,
@@ -24,7 +24,7 @@ async def list_plans(user: CurrentUser, db: DbSession) -> list[SubscriptionPlanR
 
 @router.post("/checkout", response_model=CheckoutResponse)
 async def create_checkout(
-    data: CheckoutRequest, user: CurrentUser, db: DbSession
+    data: CheckoutRequest, user: AdminUser, db: DbSession
 ) -> CheckoutResponse:
     return await BillingService(db, user.tenant_id, user.email).create_checkout(data)
 

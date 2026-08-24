@@ -32,9 +32,9 @@ def should_create_workflow(request: str | None) -> bool:
 
 
 def _allowed_tools(authorized: list[str] | None) -> set[str]:
-    if authorized:
-        return {item for item in authorized if item in TOOL_IDS}
-    return set(TOOL_IDS)
+    if authorized is None:
+        return set(TOOL_IDS)
+    return {item for item in authorized if item in TOOL_IDS}
 
 
 def _step(

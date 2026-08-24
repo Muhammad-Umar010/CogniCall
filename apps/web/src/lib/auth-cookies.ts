@@ -1,9 +1,9 @@
 const AUTH_COOKIE = "cognicall-auth";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
-export function setAuthCookie(accessToken: string): void {
+export function setAuthCookie(_accessToken?: string): void {
   if (typeof document === "undefined") return;
-  document.cookie = `${AUTH_COOKIE}=${encodeURIComponent(accessToken)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+  document.cookie = `${AUTH_COOKIE}=1; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
 export function clearAuthCookie(): void {

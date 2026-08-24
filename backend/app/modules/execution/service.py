@@ -84,7 +84,7 @@ class ExecutionService:
             idempotency_key=data.idempotency_key,
             plan=plan,
             memory={"completed": [], "pending": [item.get("tool_id") for item in plan["steps"]], "failures": []},
-            extra=data.extra,
+            extra={**(data.extra or {}), "authorized_tools": data.authorized_tools},
         )
         await self._workflows.create(workflow)
         for item in plan["steps"]:
@@ -335,12 +335,20 @@ class ExecutionService:
             step.verification_status = "verified" if prior.verified else "unverified"
             step.completed_at = now
             return "ok"
+        allowlist = (workflow.extra or {}).get("authorized_tools")
+        if allowlist is None:
+            allowlist = [
+                item.get("tool_id")
+                for item in (workflow.plan or {}).get("steps", [])
+                if item.get("tool_id")
+            ]
         payload = await self._tools.execute(
             tool_id=tool_id,
             arguments=arguments,
             agent_id=workflow.agent_id,
             campaign_id=workflow.campaign_id,
             call_id=workflow.call_id,
+            extra_allowlist=allowlist,
         )
         action = AutonomousWorkflowAction(
             id=uuid.uuid4(),
@@ -409,12 +417,20 @@ class ExecutionService:
         verify_args = dict(step.input or {})
         if isinstance(payload.get("result"), dict):
             verify_args = {**verify_args, **{k: v for k, v in payload["result"].items() if k in {"id", "booking_id", "appointment_id", "query"}}}
+        allowlist = (workflow.extra or {}).get("authorized_tools")
+        if allowlist is None:
+            allowlist = [
+                item.get("tool_id")
+                for item in (workflow.plan or {}).get("steps", [])
+                if item.get("tool_id")
+            ]
         check = await self._tools.execute(
             tool_id=step.verify_tool_id,
             arguments=verify_args,
             agent_id=workflow.agent_id,
             campaign_id=workflow.campaign_id,
             call_id=workflow.call_id,
+            extra_allowlist=allowlist,
         )
         ok = bool(check.get("success")) and check.get("status") == "ok"
         await self._set_status(workflow, "executing")

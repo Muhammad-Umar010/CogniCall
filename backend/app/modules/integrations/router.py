@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.modules.integrations.schemas import (
     IntegrationConnectRequest,
     IntegrationProviderResponse,
@@ -20,14 +20,14 @@ async def list_integrations(user: CurrentUser, db: DbSession) -> list[Integratio
 
 @router.post("/{provider}/connect", response_model=IntegrationStatusResponse)
 async def connect_integration(
-    provider: str, data: IntegrationConnectRequest, user: CurrentUser, db: DbSession
+    provider: str, data: IntegrationConnectRequest, user: AdminUser, db: DbSession
 ) -> IntegrationStatusResponse:
     return await IntegrationService(db, user.tenant_id).connect(provider, data)
 
 
 @router.delete("/{provider}/disconnect", response_model=IntegrationStatusResponse)
 async def disconnect_integration(
-    provider: str, user: CurrentUser, db: DbSession
+    provider: str, user: AdminUser, db: DbSession
 ) -> IntegrationStatusResponse:
     return await IntegrationService(db, user.tenant_id).disconnect(provider)
 

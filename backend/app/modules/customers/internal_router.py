@@ -1,25 +1,15 @@
 """Internal customer APIs for ai-services and workers."""
 
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession
-from app.core.config.settings import settings
+from app.core.security.internal_auth import verify_internal_token
 from app.modules.customers.service import CustomerService
 
 router = APIRouter()
-
-
-async def verify_internal_token(
-    x_internal_token: Annotated[str | None, Header()] = None,
-) -> None:
-    if not settings.INTERNAL_API_KEY:
-        return
-    if not x_internal_token or x_internal_token != settings.INTERNAL_API_KEY:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
 
 
 class InternalEnsureRequest(BaseModel):

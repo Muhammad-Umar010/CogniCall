@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, File, Query, UploadFile, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.modules.campaigns.catalog import catalog_public
 from app.modules.campaigns.schemas import (
     AgentPerformanceResponse,
@@ -64,7 +64,7 @@ async def list_campaigns(
 
 @router.post("/", response_model=CampaignResponse, status_code=status.HTTP_201_CREATED)
 async def create_campaign(
-    data: CampaignCreateRequest, user: CurrentUser, db: DbSession
+    data: CampaignCreateRequest, user: AdminUser, db: DbSession
 ) -> CampaignResponse:
     return await CampaignService(db, user.tenant_id).create_campaign(data)
 
@@ -82,12 +82,12 @@ async def update_campaign(
 
 
 @router.delete("/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> None:
+async def delete_campaign(campaign_id: UUID, user: AdminUser, db: DbSession) -> None:
     await CampaignService(db, user.tenant_id).delete_campaign(campaign_id)
 
 
 @router.post("/{campaign_id}/activate", response_model=CampaignResponse)
-async def activate_campaign(campaign_id: UUID, user: CurrentUser, db: DbSession) -> CampaignResponse:
+async def activate_campaign(campaign_id: UUID, user: AdminUser, db: DbSession) -> CampaignResponse:
     return await CampaignService(db, user.tenant_id).start_campaign(campaign_id)
 
 

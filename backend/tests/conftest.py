@@ -1,14 +1,24 @@
 """Backend test suite."""
 
+import os
 import uuid
+
+os.environ.setdefault("INTERNAL_API_KEY", "test-internal-key")
+os.environ.setdefault("AUTH_RATE_LIMIT_DISABLED", "true")
+os.environ.setdefault("JWT_SECRET_KEY", os.environ.get("JWT_SECRET_KEY") or "test-secret-key-phase21-not-for-prod")
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from starlette.testclient import TestClient
 
+from app.core.config.settings import get_settings
+
+get_settings.cache_clear()
+
 from app.main import app
 
 API = "/api/v1"
+INTERNAL_HEADERS = {"X-Internal-Token": "test-internal-key"}
 
 
 @pytest.fixture

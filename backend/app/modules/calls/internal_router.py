@@ -6,12 +6,12 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession
-from app.core.config.settings import settings
 from app.core.exceptions.handlers import NotFoundError
+from app.core.security.internal_auth import assert_internal_tenant, verify_internal_token
 from app.models import Call
 from app.modules.calls.events import emit_call_event
 from app.modules.calls.state_machine import TERMINAL_STATUSES, apply_transition
@@ -19,15 +19,6 @@ from app.repositories.telephony_call import TelephonyCallRepository
 from app.repositories.transcript import TranscriptRepository
 
 router = APIRouter()
-
-
-async def verify_internal_token(
-    x_internal_token: Annotated[str | None, Header()] = None,
-) -> None:
-    if not settings.INTERNAL_API_KEY:
-        return
-    if not x_internal_token or x_internal_token != settings.INTERNAL_API_KEY:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
 
 
 class TranscriptSegmentRequest(BaseModel):

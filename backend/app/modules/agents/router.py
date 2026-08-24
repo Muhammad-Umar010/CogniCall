@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.modules.agents.schemas import AgentCreateRequest, AgentDeployRequest, AgentResponse, AgentUpdateRequest
 from app.modules.agents.service import AgentService
 from app.modules.campaigns.catalog import catalog_public
@@ -32,7 +32,7 @@ async def list_agents(
 
 
 @router.post("/", response_model=AgentResponse, status_code=status.HTTP_201_CREATED)
-async def create_agent(data: AgentCreateRequest, user: CurrentUser, db: DbSession) -> AgentResponse:
+async def create_agent(data: AgentCreateRequest, user: AdminUser, db: DbSession) -> AgentResponse:
     return await AgentService(db, user.tenant_id).create_agent(data)
 
 
@@ -43,13 +43,13 @@ async def get_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentRe
 
 @router.put("/{agent_id}", response_model=AgentResponse)
 async def update_agent(
-    agent_id: UUID, data: AgentUpdateRequest, user: CurrentUser, db: DbSession
+    agent_id: UUID, data: AgentUpdateRequest, user: AdminUser, db: DbSession
 ) -> AgentResponse:
     return await AgentService(db, user.tenant_id).update_agent(agent_id, data)
 
 
 @router.delete("/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> None:
+async def delete_agent(agent_id: UUID, user: AdminUser, db: DbSession) -> None:
     await AgentService(db, user.tenant_id).delete_agent(agent_id)
 
 
@@ -64,7 +64,7 @@ async def deploy_agent(
 
 
 @router.post("/{agent_id}/publish", response_model=AgentResponse)
-async def publish_agent(agent_id: UUID, user: CurrentUser, db: DbSession) -> AgentResponse:
+async def publish_agent(agent_id: UUID, user: AdminUser, db: DbSession) -> AgentResponse:
     return await AgentService(db, user.tenant_id).publish_agent(agent_id)
 
 

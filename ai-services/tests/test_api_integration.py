@@ -114,6 +114,7 @@ async def test_missing_llm_credentials_returns_503(fake_redis: FakeRedis):
             response = await ac.post(
                 "/api/v1/chat",
                 json={"messages": [{"role": "user", "content": "Hi"}]},
+                headers={"X-Internal-Token": "test-internal-key"},
             )
     assert response.status_code == 503
     assert response.json()["code"] == "PROVIDER_NOT_CONFIGURED"
@@ -142,3 +143,30 @@ async def test_internal_auth_when_configured(client):
         assert response.status_code == 200
     finally:
         settings.INTERNAL_API_KEY = original
+
+
+def test_production_secrets_fail_closed():
+    from types import SimpleNamespace
+
+    from app.core.config import validate_ai_runtime_secrets
+
+    validate_ai_runtime_secrets(SimpleNamespace(APP_ENV="development", INTERNAL_API_KEY="", JWT_SECRET_KEY=""))
+    with pytest.raises(RuntimeError, match="INTERNAL_API_KEY"):
+        validate_ai_runtime_secrets(
+            SimpleNamespace(APP_ENV="production", INTERNAL_API_KEY="", JWT_SECRET_KEY="a" * 32)
+        )
+    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
+        validate_ai_runtime_secrets(
+            SimpleNamespace(
+                APP_ENV="production",
+                INTERNAL_API_KEY="long-enough-internal",
+                JWT_SECRET_KEY="change-me",
+            )
+        )
+    validate_ai_runtime_secrets(
+        SimpleNamespace(
+            APP_ENV="production",
+            INTERNAL_API_KEY="long-enough-internal",
+            JWT_SECRET_KEY="a" * 32,
+        )
+    )

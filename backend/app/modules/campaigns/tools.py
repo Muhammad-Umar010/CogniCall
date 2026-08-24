@@ -101,6 +101,7 @@ class ToolExecutor:
         call_id: UUID | None = None,
         practice_session_id: UUID | None = None,
         is_practice: bool = False,
+        extra_allowlist: list[str] | None = None,
     ) -> dict[str, Any]:
         if tool_id not in TOOL_IDS:
             aliases = {
@@ -114,20 +115,34 @@ class ToolExecutor:
         if tool_id == TRANSFER_ALIAS:
             tool_id = FALLBACK_TOOL_ID
 
+        authorized = await self._authorize(
+            tool_id,
+            agent_id=agent_id,
+            campaign_id=campaign_id,
+            extra_allowlist=extra_allowlist,
+        )
+        if not authorized:
+            payload = self._fail(
+                tool_id,
+                "unauthorized",
+                f"Tool '{tool_id}' is not authorized for this agent or workflow.",
+            )
+            await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
+            from app.core.security.audit import log_security_event
+
+            log_security_event(
+                "unauthorized_tool",
+                tool_id=tool_id,
+                tenant_id=str(self._tenant_id),
+                has_agent=agent_id is not None,
+            )
+            return payload
+
         agent = None
         if agent_id is not None:
             agent = await self._agents.get_by_id(agent_id)
             if agent is None:
                 raise NotFoundError("Agent", str(agent_id))
-            authorized = await self._is_authorized(agent_id, tool_id, campaign_id)
-            if not authorized:
-                payload = self._fail(
-                    tool_id,
-                    "unauthorized",
-                    f"Tool '{tool_id}' is not authorized for this agent.",
-                )
-                await self._log(payload, agent_id, campaign_id, call_id, practice_session_id, arguments)
-                return payload
 
         campaign = None
         if campaign_id is not None:
@@ -290,6 +305,34 @@ class ToolExecutor:
             logger.debug("Tool %s last error: %s", tool_id, last_error)
         return payload
 
+    async def _authorize(
+        self,
+        tool_id: str,
+        *,
+        agent_id: UUID | None,
+        campaign_id: UUID | None,
+        extra_allowlist: list[str] | None,
+    ) -> bool:
+        if extra_allowlist is not None and tool_id not in extra_allowlist:
+            return False
+        if agent_id is not None:
+            if not await self._is_authorized(agent_id, tool_id, campaign_id):
+                return False
+            return True
+        if extra_allowlist is None:
+            return False
+        if campaign_id is not None:
+            campaign = await self._campaigns.get_by_id(campaign_id)
+            if campaign is not None:
+                allowed = campaign.allowed_tools
+                if isinstance(allowed, list) and tool_id not in allowed:
+                    return False
+                guardrails = campaign.guardrail_config or {}
+                prohibited = set(guardrails.get("prohibited_actions") or [])
+                if tool_id in prohibited:
+                    return False
+        return True
+
     async def _is_authorized(self, agent_id: UUID, tool_id: str, campaign_id: UUID | None) -> bool:
         row = await self._tools.get_for_agent_tool(agent_id, tool_id)
         if row is not None:
@@ -305,7 +348,7 @@ class ToolExecutor:
             campaign = await self._campaigns.get_by_id(campaign_id)
             if campaign is not None:
                 allowed = campaign.allowed_tools
-                if isinstance(allowed, list) and allowed and tool_id not in allowed:
+                if isinstance(allowed, list) and tool_id not in allowed:
                     return False
                 guardrails = campaign.guardrail_config or {}
                 prohibited = set(guardrails.get("prohibited_actions") or [])
@@ -748,7 +791,9 @@ class ToolExecutor:
             nested = campaign.business_rules.get("webhooks") or {}
             if isinstance(nested, dict) and nested.get(tool_id):
                 config = {**config, "webhook_url": nested.get(tool_id)}
-        webhook_url = config.get("webhook_url") or arguments.get("webhook_url")
+        from app.core.security.ssrf import UnsafeUrlError, configured_webhook_url, validate_external_url
+
+        webhook_url = configured_webhook_url(config, arguments, tool_id)
         if not webhook_url:
             return self._fail(
                 tool_id,
@@ -756,6 +801,13 @@ class ToolExecutor:
                 f"Tool '{tool_id}' requires a configured webhook_url. No fake result was returned.",
                 configuration_required=["webhook_url"],
             )
+        try:
+            webhook_url = validate_external_url(str(webhook_url))
+        except UnsafeUrlError as exc:
+            from app.core.security.audit import log_security_event
+
+            log_security_event("ssrf_blocked", tool_id=tool_id, tenant_id=str(self._tenant_id))
+            return self._fail(tool_id, "ssrf_blocked", f"Webhook destination is not allowed: {exc}")
         payload = {
             "tenant_id": str(self._tenant_id),
             "agent_id": str(agent.id) if agent else None,
@@ -765,10 +817,15 @@ class ToolExecutor:
             "arguments": {k: v for k, v in arguments.items() if k not in {"webhook_url", "_tool_id"}},
         }
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
                 response = await client.post(str(webhook_url), json=payload)
         except httpx.HTTPError as exc:
             return self._fail(tool_id, "http_error", f"Webhook request failed: {exc}")
+        if 300 <= response.status_code < 400:
+            from app.core.security.audit import log_security_event
+
+            log_security_event("ssrf_redirect_blocked", tool_id=tool_id, tenant_id=str(self._tenant_id))
+            return self._fail(tool_id, "ssrf_blocked", "Webhook redirects are not allowed")
         if response.status_code >= 400:
             return self._fail(
                 tool_id,
@@ -863,7 +920,7 @@ async def build_agent_runtime(
         from app.modules.campaigns.catalog import DEFAULT_ENABLED_TOOLS
 
         enabled = list(DEFAULT_ENABLED_TOOLS)
-    if campaign is not None and isinstance(campaign.allowed_tools, list) and campaign.allowed_tools:
+    if campaign is not None and isinstance(campaign.allowed_tools, list):
         enabled = [tid for tid in enabled if tid in campaign.allowed_tools]
     fallback_enabled = bool(campaign.fallback_enabled) if campaign else False
     if not fallback_enabled:

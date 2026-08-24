@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, File, UploadFile, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.modules.documents.schemas import DocumentResponse, DocumentUploadResponse
 from app.modules.documents.service import DocumentService
 
@@ -37,5 +37,5 @@ async def reprocess_document(document_id: UUID, user: CurrentUser, db: DbSession
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_document(document_id: UUID, user: CurrentUser, db: DbSession) -> None:
+async def delete_document(document_id: UUID, user: AdminUser, db: DbSession) -> None:
     await DocumentService(db, user.tenant_id, user).delete_document(document_id)

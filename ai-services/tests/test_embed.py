@@ -32,7 +32,11 @@ async def test_embed_missing_credentials(fake_redis, unconfigured_llm):
     with patch("app.services.conversation.get_redis", return_value=fake_redis):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
-            response = await ac.post("/api/v1/embed", json={"texts": ["hello"]})
+            response = await ac.post(
+                "/api/v1/embed",
+                json={"texts": ["hello"]},
+                headers={"X-Internal-Token": "test-internal-key"},
+            )
 
     assert response.status_code == 503
     reset_providers()

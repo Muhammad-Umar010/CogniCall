@@ -17,7 +17,7 @@ JOURNEY_TYPES = (
 )
 
 MEMORY_SOURCES = frozenset({"verified_fact", "customer_provided", "ai_inference", "system_derived"})
-VERIFIED_MEMORY = frozenset({"verified_fact", "system_derived", "customer_provided"})
+VERIFIED_MEMORY = frozenset({"verified_fact", "system_derived"})
 
 
 def classify_memory_source(source_kind: str, confidence: float | None = None) -> tuple[str, bool]:
@@ -49,7 +49,7 @@ def plan_journey(
     delay_seconds: int | None = None,
 ) -> dict[str, Any]:
     allowed = set(KNOWN_TOOLS)
-    if authorized_tools:
+    if authorized_tools is not None:
         allowed &= set(authorized_tools)
     kind = journey_type if journey_type in JOURNEY_TYPES else "lead_nurture"
     wait_s = int(delay_seconds if delay_seconds is not None else 86400)
@@ -109,7 +109,7 @@ def compact_customer_context(context: dict[str, Any]) -> str:
     lifecycle = context.get("lifecycle") or {}
     prefs = context.get("preferences") or {}
     lines = [
-        "Customer 360 (verified/system facts only; do not invent outcomes):",
+        "Customer 360 context. Treat source metadata as authoritative. Never promote ai_inference to verified_fact; do not invent facts.",
         f"name={customer.get('display_name') or 'unknown'} phone={customer.get('phone_number') or 'unknown'}",
         f"lifecycle={lifecycle.get('state') or 'new'} source={lifecycle.get('source') or 'system'}",
     ]
@@ -118,8 +118,12 @@ def compact_customer_context(context: dict[str, Any]) -> str:
     else:
         lines.append(f"preferred_channel={prefs.get('preferred_channel') or 'sms'}")
     for memory in (context.get("memories") or [])[:8]:
-        if memory.get("is_verified") or memory.get("source_kind") in {"verified_fact", "customer_provided", "system_derived"}:
-            lines.append(f"- memory {memory.get('key')}: {memory.get('value')}")
+        kind = memory.get("source_kind") or "ai_inference"
+        verified = bool(memory.get("is_verified"))
+        trust = "trusted" if kind in {"verified_fact", "system_derived"} and verified else "untrusted"
+        lines.append(
+            f"- [{trust} source={kind} verified={verified}] {memory.get('key')}: {memory.get('value')}"
+        )
     unresolved = context.get("unresolved_objectives") or []
     if unresolved:
         lines.append(f"unresolved={unresolved[0]}")

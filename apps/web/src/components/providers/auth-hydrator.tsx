@@ -5,13 +5,13 @@ import { useAuthStore } from "@/store/auth-store";
 import { getAuthCookie, setAuthCookie } from "@/lib/auth-cookies";
 
 export function AuthHydrator() {
-  const accessToken = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
-    if (accessToken && !getAuthCookie()) {
-      setAuthCookie(accessToken);
+    if (user && !getAuthCookie()) {
+      setAuthCookie();
     }
-  }, [accessToken]);
+  }, [user]);
 
   return null;
 }

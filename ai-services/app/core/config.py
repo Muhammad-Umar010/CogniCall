@@ -75,3 +75,34 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+
+_INSECURE_JWT_SECRETS = frozenset(
+    {
+        "",
+        "change-me",
+        "secret",
+        "change-me-to-a-secure-random-string",
+        "jwt-secret",
+        "changeme",
+        "dev-secret",
+        "development",
+    }
+)
+
+
+def validate_ai_runtime_secrets(runtime: Settings | None = None) -> None:
+    """Fail closed in production/staging when internal auth secrets are weak."""
+    cfg = runtime or settings
+    env = (cfg.APP_ENV or "development").lower()
+    if env not in {"production", "staging"}:
+        return
+    key = (cfg.INTERNAL_API_KEY or "").strip()
+    if not key or len(key) < 16:
+        raise RuntimeError(
+            "INTERNAL_API_KEY is required in production and staging and must be at least 16 characters."
+        )
+    secret = (cfg.JWT_SECRET_KEY or "").strip()
+    if not secret or secret.lower() in _INSECURE_JWT_SECRETS or len(secret) < 32:
+        raise RuntimeError(
+            "JWT_SECRET_KEY is missing, too short, or uses an insecure default in production/staging."
+        )

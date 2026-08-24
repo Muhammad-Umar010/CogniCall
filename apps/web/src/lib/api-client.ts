@@ -4,6 +4,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export interface RequestOptions extends RequestInit {
   token?: string;
+  _retry?: boolean;
 }
 
 class ApiClient {
@@ -14,7 +15,7 @@ class ApiClient {
   }
 
   private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const { token, headers: customHeaders, ...rest } = options;
+    const { token, headers: customHeaders, _retry, ...rest } = options;
 
     const headers: HeadersInit = {
       "Content-Type": "application/json",
@@ -27,6 +28,7 @@ class ApiClient {
 
     const response = await fetch(`${this.baseUrl}${endpoint}`, {
       headers,
+      credentials: "include",
       ...rest,
     });
 
@@ -37,10 +39,43 @@ class ApiClient {
     const body = await response.json().catch(() => null);
 
     if (!response.ok) {
+      if (response.status === 401 && !endpoint.includes("/auth/") && !_retry) {
+        const retried = await this.retryAfterRefresh<T>(endpoint, options);
+        if (retried !== undefined) {
+          return retried;
+        }
+      }
       throw parseApiError(response.status, body);
     }
 
     return body as T;
+  }
+
+  private async retryAfterRefresh<T>(endpoint: string, options: RequestOptions): Promise<T | undefined> {
+    try {
+      const { useAuthStore } = await import("@/store/auth-store");
+      const refreshToken = useAuthStore.getState().refreshToken;
+      const refreshed = await fetch(`${this.baseUrl}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      });
+      if (!refreshed.ok) return undefined;
+      const tokens = (await refreshed.json()) as { access_token: string; refresh_token: string };
+      const state = useAuthStore.getState();
+      if (state.user) {
+        state.setAuth(state.user, tokens.access_token, tokens.refresh_token, state.tenant);
+      } else {
+        useAuthStore.setState({
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+        });
+      }
+      return this.request<T>(endpoint, { ...options, token: tokens.access_token, _retry: true });
+    } catch {
+      return undefined;
+    }
   }
 
   get<T>(endpoint: string, options?: RequestOptions) {

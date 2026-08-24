@@ -23,7 +23,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       setAuth: (user, accessToken, refreshToken, tenant = null) => {
-        setAuthCookie(accessToken);
+        setAuthCookie();
         set({ user, accessToken, refreshToken, tenant });
       },
       setUser: (user) => set({ user }),
@@ -32,8 +32,11 @@ export const useAuthStore = create<AuthState>()(
         clearAuthCookie();
         set({ user: null, tenant: null, accessToken: null, refreshToken: null });
       },
-      isAuthenticated: () => !!get().accessToken,
+      isAuthenticated: () => !!get().user || !!get().accessToken,
     }),
-    { name: "cognicall-auth-store" }
+    {
+      name: "cognicall-auth-store",
+      partialize: (state) => ({ user: state.user, tenant: state.tenant }),
+    }
   )
 );

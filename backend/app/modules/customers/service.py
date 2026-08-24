@@ -25,7 +25,13 @@ from app.models.enterprise import (
 from app.modules.campaigns.catalog import TOOL_IDS
 from app.modules.crm.phone import normalize_phone
 from app.modules.customers.events import emit_customer_event
-from app.modules.customers.planner import MEMORY_LIMIT, classify_memory_source, next_action_plan, plan_journey
+from app.modules.customers.planner import (
+    MEMORY_LIMIT,
+    classify_memory_source,
+    compact_customer_context,
+    next_action_plan,
+    plan_journey,
+)
 from app.modules.customers.policy import evaluate_outbound, preferred_channel
 from app.modules.customers.schemas import (
     CustomerUpsertRequest,
@@ -196,6 +202,7 @@ class CustomerService:
             "unresolved_objectives": unresolved,
         }
         context["next_action"] = next_action_plan(context)
+        context["prompt"] = compact_customer_context(context)
         return context
 
     async def get_lifecycle(self, customer_id: UUID) -> dict[str, Any]:
@@ -246,8 +253,10 @@ class CustomerService:
         existing = await self._memories.get_by_key(customer_id, data.key)
         source_kind, verified = classify_memory_source(data.source_kind, data.confidence)
         if existing:
-            if existing.is_verified and source_kind == "ai_inference":
-                raise ConflictError("AI inference cannot overwrite a verified customer memory")
+            if existing.source_kind == "verified_fact" and source_kind not in {"verified_fact", "system_derived"}:
+                raise ConflictError("Customer-provided or inferred memory cannot overwrite a verified fact")
+            if existing.is_verified and source_kind in {"ai_inference", "customer_provided"}:
+                raise ConflictError("Untrusted memory cannot overwrite a verified customer memory")
             existing.value = data.value
             existing.category = data.category
             existing.source_kind = source_kind
@@ -280,8 +289,10 @@ class CustomerService:
             raise NotFoundError("CustomerMemory", str(memory_id))
         if data.source_kind:
             source_kind, verified = classify_memory_source(data.source_kind, data.confidence)
-            if row.is_verified and source_kind == "ai_inference":
-                raise ConflictError("AI inference cannot overwrite a verified customer memory")
+            if row.is_verified and source_kind in {"ai_inference", "customer_provided"}:
+                raise ConflictError("Untrusted memory cannot overwrite a verified customer memory")
+            if row.source_kind == "verified_fact" and source_kind not in {"verified_fact", "system_derived"}:
+                raise ConflictError("Customer-provided or inferred memory cannot overwrite a verified fact")
             row.source_kind = source_kind
             row.is_verified = verified
         if data.value is not None:

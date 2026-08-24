@@ -1,6 +1,6 @@
 """Phase 13 campaigns, tools, practice, and workforce tests."""
 
-from tests.conftest import API, register_test_user
+from tests.conftest import API, INTERNAL_HEADERS, register_test_user
 
 
 def _second_tenant(client):
@@ -135,6 +135,7 @@ def test_internal_tool_unknown_and_unauthorized(client):
     profile = client.get(f"{API}/users/me", headers=headers).json()
     result = client.post(
         f"{API}/internal/tools/execute",
+        headers=INTERNAL_HEADERS,
         json={
             "tenant_id": profile["tenant_id"],
             "agent_id": agent["id"],
@@ -152,6 +153,7 @@ def test_internal_tool_unknown_and_unauthorized(client):
     )
     fallback = client.post(
         f"{API}/internal/tools/execute",
+        headers=INTERNAL_HEADERS,
         json={
             "tenant_id": profile["tenant_id"],
             "agent_id": agent["id"],
@@ -170,6 +172,7 @@ def test_check_operating_hours_real_result(client):
     profile = client.get(f"{API}/users/me", headers=headers).json()
     result = client.post(
         f"{API}/internal/tools/execute",
+        headers=INTERNAL_HEADERS,
         json={
             "tenant_id": profile["tenant_id"],
             "agent_id": agent["id"],
