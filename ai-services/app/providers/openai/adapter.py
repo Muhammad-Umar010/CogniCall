@@ -1,5 +1,6 @@
 """OpenAI LLM provider adapter."""
 
+import json
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -46,7 +47,24 @@ class OpenAIProvider(LLMProvider):
     def _to_openai_messages(self, messages: list[LLMMessage]) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = []
         for msg in messages:
-            entry: dict[str, Any] = {"role": msg.role, "content": msg.content}
+            entry: dict[str, Any] = {"role": msg.role}
+            if msg.tool_calls:
+                entry["content"] = msg.content or None
+                entry["tool_calls"] = [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.name,
+                            "arguments": json.dumps(tc.arguments)
+                            if not isinstance(tc.arguments, str)
+                            else tc.arguments,
+                        },
+                    }
+                    for tc in msg.tool_calls
+                ]
+            else:
+                entry["content"] = msg.content
             if msg.name:
                 entry["name"] = msg.name
             if msg.tool_call_id:

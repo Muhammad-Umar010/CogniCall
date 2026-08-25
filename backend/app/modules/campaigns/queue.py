@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.redis.client import get_redis
 from app.models import Call, Campaign, CampaignContact
+from app.modules.calls.state_machine import TERMINAL_STATUSES
 from app.modules.campaigns.events import emit_campaign_event
 from app.modules.campaigns.retry import next_retry_at, should_retry
 from app.modules.campaigns.schedule import is_within_calling_window
@@ -29,13 +30,21 @@ def _inflight_key(campaign_id: UUID) -> str:
     return INFLIGHT_KEY.format(campaign_id=campaign_id)
 
 
-async def inflight_count(campaign_id: UUID) -> int:
+async def inflight_count(campaign_id: UUID, db: AsyncSession | None = None) -> int:
     try:
         redis = await get_redis()
         return int(await redis.scard(_inflight_key(campaign_id)))
     except Exception:
         logger.exception("Failed to read inflight count for campaign %s", campaign_id)
-        return 0
+        if db is None:
+            return 0
+        result = await db.execute(
+            select(func.count(CampaignContact.id)).where(
+                CampaignContact.campaign_id == campaign_id,
+                CampaignContact.status == "calling",
+            )
+        )
+        return int(result.scalar_one() or 0)
 
 
 async def mark_inflight(campaign_id: UUID, call_id: UUID) -> None:
@@ -88,7 +97,7 @@ async def recover_stale_contacts(db: AsyncSession, *, now: datetime | None = Non
     for contact in result.scalars().all():
         if contact.last_call_id is not None:
             call = await db.get(Call, contact.last_call_id)
-            if call is not None and call.status not in {"completed", "failed", "cancelled"}:
+            if call is not None and call.status not in TERMINAL_STATUSES:
                 continue
         contact.status = "retry_pending"
         contact.next_retry_at = current
@@ -132,7 +141,7 @@ async def claim_contacts(
                 Call.tenant_id == tenant_id,
                 Call.campaign_id == campaign.id,
                 Call.contact_id == contact.id,
-                Call.status.notin_(("completed", "failed", "cancelled")),
+                Call.status.notin_(tuple(TERMINAL_STATUSES)),
             )
         )
         if duplicate.scalar_one_or_none() is not None:

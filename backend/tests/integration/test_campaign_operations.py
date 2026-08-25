@@ -1,5 +1,6 @@
 """Phase 14 campaign operations: state machine, CSV, queue, retry, isolation."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from app.core.exceptions.handlers import ConflictError
@@ -243,7 +244,7 @@ def test_schedule_campaign_and_live_status(client):
     phone = client.post(
         f"{API}/campaigns/{campaign['id']}/phone-numbers",
         headers=headers,
-        json={"phone_number": "+15550001111", "is_primary": True},
+        json={"phone_number": f"+1555{uuid.uuid4().int % 10_000_000:07d}", "is_primary": True},
     )
     assert phone.status_code == 201, phone.text
 

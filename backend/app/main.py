@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         cors_origins=runtime.CORS_ORIGINS,
         database_url=str(runtime.DATABASE_URL),
         redis_url=str(runtime.REDIS_URL),
+        app_debug=runtime.APP_DEBUG,
     )
     logger.info("Starting CogniCall API", env=runtime.APP_ENV)
     Path(settings.DOCUMENTS_UPLOAD_DIR).mkdir(parents=True, exist_ok=True)

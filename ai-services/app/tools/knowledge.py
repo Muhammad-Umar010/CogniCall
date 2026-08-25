@@ -47,7 +47,7 @@ class KnowledgeSearchTool(Tool):
 
         tenant_id = (context or {}).get("tenant_id")
         if not tenant_id:
-            return "Knowledge search requires tenant context. No tenant_id available."
+            raise RuntimeError("Knowledge search requires tenant context. No tenant_id available.")
 
         headers = {"Content-Type": "application/json"}
         if settings.INTERNAL_API_KEY:
@@ -65,7 +65,7 @@ class KnowledgeSearchTool(Tool):
                 response.raise_for_status()
                 data = response.json()
         except httpx.HTTPError as exc:
-            return f"Knowledge search failed: {exc}"
+            raise RuntimeError(f"Knowledge search failed: {exc}") from exc
 
         if data.get("message") and not data.get("results"):
             return data["message"]

@@ -168,9 +168,12 @@ class BillingService:
         if sub.plan_id == TRIAL_PLAN.id or not sub.cancel_at_period_end:
             raise ConflictError("Cancelled subscriptions cannot be resumed")
 
-        if sub.provider_subscription_id and is_payment_provider_configured(sub.provider):
-            provider = get_payment_provider(sub.provider)
-            await provider.resume_subscription(sub.provider_subscription_id)
+        if not sub.provider_subscription_id or not is_payment_provider_configured(sub.provider):
+            raise ConflictError(
+                "Paid subscriptions cannot be resumed without a configured payment provider"
+            )
+        provider = get_payment_provider(sub.provider)
+        await provider.resume_subscription(sub.provider_subscription_id)
 
         if sub.status == SubscriptionStatus.CANCELLED.value:
             sub.status = SubscriptionStatus.ACTIVE.value

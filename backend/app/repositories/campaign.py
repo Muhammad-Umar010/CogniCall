@@ -103,7 +103,10 @@ class CampaignCallSettingsRepository(BaseRepository[CampaignCallSettings]):
     async def find_by_phone(self, phone_number: str) -> CampaignCallSettings | None:
         query = select(CampaignCallSettings).where(CampaignCallSettings.phone_number == phone_number)
         result = await self._db.execute(query)
-        return result.scalar_one_or_none()
+        rows = list(result.scalars().all())
+        if len(rows) != 1:
+            return None
+        return rows[0]
 
 
 class CampaignContactRepository(BaseRepository[CampaignContact]):
@@ -164,7 +167,10 @@ class CampaignPhoneNumberRepository(BaseRepository[CampaignPhoneNumber]):
     async def find_by_phone(self, phone_number: str) -> CampaignPhoneNumber | None:
         query = select(CampaignPhoneNumber).where(CampaignPhoneNumber.phone_number == phone_number)
         result = await self._db.execute(query)
-        return result.scalar_one_or_none()
+        rows = list(result.scalars().all())
+        if len(rows) != 1:
+            return None
+        return rows[0]
 
 
 class CampaignEventRepository(BaseRepository[CampaignEvent]):

@@ -68,6 +68,11 @@ class TwilioMediaBridge:
                 message.get("code"),
                 message.get("message"),
             )
+            self._closed = True
+            try:
+                await self._ws.close()
+            except Exception:
+                pass
 
     async def _schedule_turn_end(self) -> None:
         if self._turn_timer and not self._turn_timer.done():

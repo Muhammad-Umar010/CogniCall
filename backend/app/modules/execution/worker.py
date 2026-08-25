@@ -22,10 +22,14 @@ async def tick() -> int:
     resumed = 0
     async with async_session_factory() as db:
         result = await db.execute(
-            select(AutonomousWorkflow).where(
+            select(AutonomousWorkflow)
+            .where(
                 AutonomousWorkflow.status.in_(("waiting", "retrying")),
                 (AutonomousWorkflow.next_run_at.is_(None)) | (AutonomousWorkflow.next_run_at <= now),
-            ).limit(25)
+            )
+            .order_by(AutonomousWorkflow.next_run_at.nullsfirst())
+            .limit(25)
+            .with_for_update(skip_locked=True)
         )
         rows = list(result.scalars().all())
         for workflow in rows:

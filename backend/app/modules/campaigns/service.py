@@ -807,6 +807,14 @@ class CampaignService:
         phone = normalize_phone(data.phone_number)
         if not phone:
             raise ConflictError("A valid phone number is required")
+        taken = await self._db.execute(
+            select(CampaignPhoneNumber.id).where(
+                CampaignPhoneNumber.phone_number == phone,
+                CampaignPhoneNumber.tenant_id != self._tenant_id,
+            ).limit(1)
+        )
+        if taken.scalar_one_or_none() is not None:
+            raise ConflictError("This phone number is already assigned")
         row = CampaignPhoneNumber(
             tenant_id=self._tenant_id,
             campaign_id=campaign_id,

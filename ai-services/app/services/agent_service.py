@@ -4,7 +4,7 @@ from collections.abc import AsyncGenerator
 from dataclasses import asdict
 
 from app.core.exceptions import ProviderNotConfiguredError, ValidationError
-from app.providers.protocols import LLMCompletionOptions, LLMMessage, ToolCall
+from app.providers.protocols import LLMCompletionOptions, LLMCompletionResult, LLMMessage, ToolCall
 from app.services.conversation import ConversationStore
 from app.tools.base import ToolRegistry, build_default_registry
 
@@ -176,6 +176,7 @@ class AgentService:
         rounds = 0
         while result.tool_calls and enable_tools and rounds < max_tool_rounds:
             rounds += 1
+            await self._record_assistant_tool_calls(conversation_id, messages, result)
             for tc in result.tool_calls:
                 if tc.name not in allowed:
                     from app.tools.base import ToolResult
@@ -244,11 +245,26 @@ class AgentService:
         is_practice: bool = False,
         practice_session_id: str | None = None,
         max_tool_rounds: int = MAX_TOOL_ROUNDS,
+        restricted_topics: list[str] | None = None,
+        guardrails: dict | None = None,
     ) -> AsyncGenerator[dict, None]:
         if not user_message.strip():
             raise ValidationError("user_message is required")
         if not self._llm.is_configured():
             raise ProviderNotConfiguredError("openai", "OPENAI_API_KEY is not configured")
+
+        from app.services.guardrails import restricted_topic_hit, safe_fallback_message
+
+        topics = restricted_topics or (guardrails or {}).get("restricted_topics") or []
+        hit = restricted_topic_hit(user_message, topics)
+        if hit:
+            yield {
+                "type": "complete",
+                "conversation_id": conversation_id,
+                "content": safe_fallback_message(f"restricted topic '{hit}'"),
+                "guardrail": {"blocked": True, "reason": f"restricted_topic:{hit}"},
+            }
+            return
 
         if conversation_id:
             meta = await self._conversations.get_metadata(conversation_id)
@@ -300,6 +316,9 @@ class AgentService:
             authorized_tools=authorized_tools,
         )
         allowed = {spec["function"]["name"] for spec in tool_specs} if tool_specs else set()
+        if guardrails:
+            configured = int(guardrails.get("max_tool_calls") or max_tool_rounds)
+            max_tool_rounds = max(1, min(max_tool_rounds, configured))
         options = LLMCompletionOptions(model=model, temperature=temperature, tools=tool_specs)
 
         if enable_tools and tool_specs:
@@ -307,6 +326,7 @@ class AgentService:
             result = await self._llm.complete(messages, options)
             while result.tool_calls and rounds < max_tool_rounds:
                 rounds += 1
+                await self._record_assistant_tool_calls(conversation_id, messages, result)
                 for tc in result.tool_calls:
                     yield {"type": "tool_start", "name": tc.name, "tool_call_id": tc.id}
                     if tc.name not in allowed:
@@ -359,6 +379,20 @@ class AgentService:
             "conversation_id": conversation_id,
             "content": full_content,
         }
+
+    async def _record_assistant_tool_calls(
+        self,
+        conversation_id: str,
+        messages: list[LLMMessage],
+        result: LLMCompletionResult,
+    ) -> None:
+        assistant_tool_msg = LLMMessage(
+            role="assistant",
+            content=result.content or "",
+            tool_calls=list(result.tool_calls),
+        )
+        await self._conversations.append_message(conversation_id, assistant_tool_msg)
+        messages.append(assistant_tool_msg)
 
     @staticmethod
     def _tool_call_dict(tc: ToolCall) -> dict:

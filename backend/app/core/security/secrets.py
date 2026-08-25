@@ -36,6 +36,7 @@ def validate_runtime_secrets(
     cors_origins: list[str] | None = None,
     database_url: str | None = None,
     redis_url: str | None = None,
+    app_debug: bool | None = None,
 ) -> None:
     """Raise RuntimeError when production/staging secrets are missing or weak.
 
@@ -65,3 +66,5 @@ def validate_runtime_secrets(
         raise RuntimeError("DATABASE_URL still uses the development password.")
     if redis_url is not None and not str(redis_url).strip():
         raise RuntimeError("REDIS_URL is required in production and staging.")
+    if app_debug:
+        raise RuntimeError("APP_DEBUG must be false in production and staging.")

@@ -45,6 +45,8 @@ class ConversationOrchestrator:
         campaign_id: str | None = None,
         fallback_enabled: bool = False,
         max_tool_rounds: int = 5,
+        restricted_topics: list[str] | None = None,
+        guardrails: dict | None = None,
     ) -> AsyncGenerator[dict[str, Any], None]:
         await self._conversations.maybe_compact(conversation_id)
         messages = await self._conversations.get_messages(conversation_id)
@@ -177,6 +179,8 @@ class ConversationOrchestrator:
             campaign_id=campaign_id,
             fallback_enabled=fallback_enabled,
             max_tool_rounds=max_tool_rounds,
+            restricted_topics=restricted_topics,
+            guardrails=guardrails,
         ):
             events.append(event)
             if event.get("type") == "text_delta":
@@ -207,6 +211,8 @@ class ConversationOrchestrator:
             campaign_id=campaign_id,
             fallback_enabled=fallback_enabled,
             max_tool_rounds=1,
+            restricted_topics=restricted_topics,
+            guardrails=guardrails,
         ):
             if event.get("type") == "text_delta":
                 retry_text += event.get("delta") or ""

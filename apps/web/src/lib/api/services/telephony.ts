@@ -8,7 +8,7 @@ export interface TelephonyStatus {
 }
 
 export async function getTelephonyStatus(token: string): Promise<TelephonyStatus> {
-  const data = await api.get<Record<string, unknown>>("/api/v1/telephony/status", { token });
+  const data = await api.get<Record<string, unknown>>("/telephony/status", { token });
   return {
     provider: String(data.provider ?? "twilio"),
     configured: Boolean(data.configured),

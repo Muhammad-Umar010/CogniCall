@@ -150,7 +150,15 @@ class ToolExecutor:
             if campaign is None or campaign.tenant_id != self._tenant_id:
                 raise NotFoundError("Campaign", str(campaign_id))
 
-        if is_practice and tool_id in {"crm_create_contact", "crm_add_note", "record_call_outcome"}:
+        if is_practice and tool_id in {
+            "crm_create_contact",
+            "crm_add_note",
+            "record_call_outcome",
+            "appointment_book",
+            "http_business_action",
+            "send_notification",
+            "create_support_request",
+        }:
             payload = self._fail(
                 tool_id,
                 "practice_isolated",
@@ -838,6 +846,13 @@ class ToolExecutor:
             body = response.json()
         except Exception:
             body = {"text": response.text[:2000]}
+        if isinstance(body, dict) and body.get("success") is False:
+            return self._fail(
+                tool_id,
+                "provider_rejected",
+                str(body.get("message") or body.get("error") or "Webhook reported failure"),
+                result={"status_code": response.status_code, "body": body},
+            )
         return self._ok(
             tool_id,
             f"Webhook succeeded with HTTP {response.status_code}.",
@@ -862,21 +877,27 @@ class ToolExecutor:
                 "Human fallback is not enabled for this campaign. Continue autonomous resolution.",
             )
         reason = str(arguments.get("reason") or arguments.get("query") or "safety")
-        if call_id is not None:
-            call = await self._calls.get_by_id(call_id)
-            if call is not None:
-                call.resolution_outcome = "exceptional_fallback"
-                await self._db.flush()
-                from app.modules.handoff.schemas import HandoffRequest
-                from app.modules.handoff.service import HandoffService
+        if call_id is None:
+            return self._fail(
+                FALLBACK_TOOL_ID,
+                "escalation_failed",
+                "Human fallback requires an active call. No escalation was performed.",
+            )
+        call = await self._calls.get_by_id(call_id)
+        if call is None:
+            return self._fail(FALLBACK_TOOL_ID, "escalation_failed", "Call was not found for fallback.")
+        call.resolution_outcome = "exceptional_fallback"
+        await self._db.flush()
+        from app.modules.handoff.schemas import HandoffRequest
+        from app.modules.handoff.service import HandoffService
 
-                try:
-                    await HandoffService(self._db, self._tenant_id, None).escalate(
-                        call_id, HandoffRequest(reason=reason)
-                    )
-                except Exception as exc:
-                    logger.warning("Fallback escalate failed: %s", exc)
-                    return self._fail(FALLBACK_TOOL_ID, "escalation_failed", str(exc))
+        try:
+            await HandoffService(self._db, self._tenant_id, None).escalate(
+                call_id, HandoffRequest(reason=reason)
+            )
+        except Exception as exc:
+            logger.warning("Fallback escalate failed: %s", exc)
+            return self._fail(FALLBACK_TOOL_ID, "escalation_failed", str(exc))
         return self._ok(
             FALLBACK_TOOL_ID,
             "Exceptional human fallback was triggered because the organization enabled it.",

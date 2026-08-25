@@ -61,6 +61,15 @@ export async function refreshTokenRequest(refreshToken: string): Promise<TokenRe
   return assertNotStub<TokenResponse>(data);
 }
 
+export async function restoreSessionFromCookie(): Promise<TokenResponse | null> {
+  try {
+    const data = await api.post<TokenResponse | { message: string }>(API_ENDPOINTS.AUTH.REFRESH, {});
+    return assertNotStub<TokenResponse>(data);
+  } catch {
+    return null;
+  }
+}
+
 export async function updateCurrentUser(
   token: string,
   payload: { fullName?: string; email?: string }

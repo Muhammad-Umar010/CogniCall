@@ -155,3 +155,67 @@ async def test_appointment_book_is_registered():
     })):
         result = await registry.execute("transfer_call", {"reason": "unsure"}, "call-1", context={"tenant_id": "t1"})
     assert result.success is False
+
+
+@pytest.mark.asyncio
+async def test_tool_round_keeps_assistant_tool_calls_in_history():
+    fake = FakeRedis()
+    with patch("app.services.conversation.get_redis", return_value=fake):
+        llm = ToolLoopLLM()
+        service = AgentService()
+        service._llm = llm
+        await service.execute_turn(
+            user_message="Record this outcome",
+            enable_tools=True,
+            authorized_tools=["record_call_outcome"],
+            tenant_id="t1",
+            agent_id="a1",
+            call_id="c1",
+        )
+    assert llm.calls >= 2
+    assistant_with_tools = [
+        message
+        for message in llm.last_messages
+        if message.role == "assistant" and message.tool_calls
+    ]
+    assert assistant_with_tools
+    assert assistant_with_tools[0].tool_calls[0].name == "record_call_outcome"
+
+
+@pytest.mark.asyncio
+async def test_execute_turn_stream_blocks_restricted_topics():
+    fake = FakeRedis()
+    with patch("app.services.conversation.get_redis", return_value=fake):
+        service = AgentService()
+        service._llm = MockLLMProvider()
+        events = []
+        async for event in service.execute_turn_stream(
+            user_message="Please give me medical advice about this prescription",
+            enable_tools=True,
+            authorized_tools=["knowledge_search"],
+            restricted_topics=["medical advice"],
+            tenant_id="t1",
+        ):
+            events.append(event)
+    assert events[-1]["type"] == "complete"
+    assert events[-1]["guardrail"]["blocked"] is True
+    assert "authorized scope" in events[-1]["content"].lower()
+    assert service._llm.last_messages is None
+
+
+@pytest.mark.asyncio
+async def test_knowledge_http_error_is_not_success():
+    import httpx
+
+    registry = build_default_registry()
+    with patch("httpx.AsyncClient") as mock_client:
+        instance = mock_client.return_value.__aenter__.return_value
+        instance.post = AsyncMock(side_effect=httpx.ConnectError("backend unreachable"))
+        result = await registry.execute(
+            "knowledge_search",
+            {"query": "refund"},
+            "tc-1",
+            context={"tenant_id": "t1"},
+        )
+    assert result.success is False
+    assert "Knowledge search failed" in (result.error or "")

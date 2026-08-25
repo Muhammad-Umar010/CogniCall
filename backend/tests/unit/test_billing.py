@@ -426,3 +426,51 @@ class TestBillingAPI:
         assert resumed.json()["status"] == "active"
         assert resumed.json()["plan_id"] == "pro"
         assert resumed.json()["amount_cents"] == 19999
+
+    def test_paid_resume_requires_configured_provider(self, client, monkeypatch):
+        _configure_stripe(monkeypatch)
+        headers, tenant_id = _auth_headers_and_tenant(client)
+        period_end = int((datetime.now(UTC) + timedelta(days=20)).timestamp())
+        event = {
+            "id": f"evt_{uuid.uuid4().hex}",
+            "type": "customer.subscription.updated",
+            "data": {
+                "object": {
+                    "id": f"sub_{uuid.uuid4().hex}",
+                    "customer": f"cus_{uuid.uuid4().hex}",
+                    "status": "active",
+                    "cancel_at_period_end": False,
+                    "current_period_end": period_end,
+                    "metadata": {"tenant_id": tenant_id, "plan_id": "pro"},
+                }
+            },
+        }
+        body, signature = _signed_stripe_event(event)
+        assert client.post(
+            f"{API}/billing/webhooks/stripe",
+            content=body,
+            headers={"Stripe-Signature": signature},
+        ).json()["status"] == "processed"
+
+        from app.modules.billing.providers.base import SubscriptionInfo, SubscriptionStatus
+        from app.modules.billing.providers.stripe.adapter import StripeProvider
+
+        async def fake_cancel(self, subscription_id: str) -> SubscriptionInfo:
+            return SubscriptionInfo(
+                subscription_id=subscription_id,
+                customer_id="cus_resume_unconfigured",
+                plan_id="pro",
+                status=SubscriptionStatus.ACTIVE,
+                cancel_at_period_end=True,
+            )
+
+        monkeypatch.setattr(StripeProvider, "cancel_subscription", fake_cancel)
+        cancelled = client.post(f"{API}/billing/subscription/cancel", headers=headers)
+        assert cancelled.status_code == 200
+        monkeypatch.setenv("STRIPE_API_KEY", "")
+        resumed = client.post(f"{API}/billing/subscription/resume", headers=headers)
+        assert resumed.status_code == 409
+        current = client.get(f"{API}/billing/subscription", headers=headers).json()
+        assert current["plan_id"] == "pro"
+        assert current["cancel_at_period_end"] is True
+        assert current["status"] != "trialing"

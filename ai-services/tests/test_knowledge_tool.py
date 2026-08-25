@@ -9,8 +9,8 @@ from app.tools.knowledge import KnowledgeSearchTool
 @pytest.mark.asyncio
 async def test_knowledge_search_requires_tenant():
     tool = KnowledgeSearchTool()
-    result = await tool.execute({"query": "billing policy"})
-    assert "tenant" in result.lower()
+    with pytest.raises(RuntimeError, match="tenant"):
+        await tool.execute({"query": "billing policy"})
 
 
 @pytest.mark.asyncio

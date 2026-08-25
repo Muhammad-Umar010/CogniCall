@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.exceptions import (
     AIServiceError,
     ConversationNotFoundError,
+    ProviderError,
     ProviderNotConfiguredError,
     UnauthorizedError,
     ValidationError,
@@ -325,6 +326,7 @@ class RealtimeVoiceEngine:
         await self._set_state("connected")
 
         missing = self._missing_providers()
+        self._unconfigured = bool(missing)
         status = "ready" if not missing else "pending_configuration"
         await self._send(
             ws_message(
@@ -336,12 +338,25 @@ class RealtimeVoiceEngine:
             )
         )
         self._metrics["session_start_ms"] = (time.monotonic() - t0) * 1000
-        if not missing and self._greeting and not recovered:
+        if missing:
+            await self._emit_error(
+                "PROVIDER_NOT_CONFIGURED",
+                "Voice providers are not configured. The call cannot continue.",
+            )
+            await self._set_state("failed")
+            return
+        if self._greeting and not recovered:
             await self._speak_text(self._greeting, state="greeting")
         else:
             await self._set_state("listening")
 
     async def handle_audio_input(self, data_b64: str) -> None:
+        if getattr(self, "_unconfigured", False):
+            await self._emit_error(
+                "PROVIDER_NOT_CONFIGURED",
+                "Voice providers are not configured. The call cannot continue.",
+            )
+            return
         if not self._session_id:
             await self._emit_error("NO_SESSION", "Send session.start before audio.input")
             return
@@ -546,8 +561,8 @@ class RealtimeVoiceEngine:
                             is_final=chunk.is_final,
                         )
                     )
-        except ProviderNotConfiguredError as exc:
-            await self._emit_error(exc.code, exc.message, exc.provider)
+        except (ProviderNotConfiguredError, ProviderError) as exc:
+            await self._emit_error(exc.code, exc.message, getattr(exc, "provider", None))
         finally:
             self._speaking = False
             if not self._tts_cancel.is_set():
@@ -623,6 +638,8 @@ class RealtimeVoiceEngine:
                 campaign_id=self._campaign_id,
                 fallback_enabled=self._fallback_enabled,
                 max_tool_rounds=getattr(self, "_max_tool_calls", 5),
+                restricted_topics=list(self._guardrails.get("restricted_topics") or []),
+                guardrails=self._guardrails,
             ):
                 if self._tts_cancel.is_set():
                     break

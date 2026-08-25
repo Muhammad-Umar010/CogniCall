@@ -29,7 +29,9 @@ async def tick() -> int:
                         CustomerJourney.status.in_(("active", "waiting")),
                         (CustomerJourney.scheduled_at.is_(None)) | (CustomerJourney.scheduled_at <= now),
                     )
+                    .order_by(CustomerJourney.scheduled_at.nullsfirst())
                     .limit(25)
+                    .with_for_update(skip_locked=True)
                 )
             ).scalars().all()
         )
@@ -41,7 +43,9 @@ async def tick() -> int:
                         CustomerFollowup.status == "scheduled",
                         CustomerFollowup.scheduled_at <= now,
                     )
+                    .order_by(CustomerFollowup.scheduled_at)
                     .limit(25)
+                    .with_for_update(skip_locked=True)
                 )
             ).scalars().all()
         )

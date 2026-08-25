@@ -26,10 +26,12 @@ describe("Phase 21 frontend auth storage", () => {
       tenant,
       accessToken: "secret-access-token",
       refreshToken: "secret-refresh-token",
+      restoreAttempted: true,
       setAuth: () => undefined,
       setUser: () => undefined,
       setTenant: () => undefined,
       clearAuth: () => undefined,
+      markRestoreAttempted: () => undefined,
       isAuthenticated: () => true,
     });
     expect(persisted).toEqual({ user, tenant });

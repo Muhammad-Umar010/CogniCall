@@ -14,6 +14,11 @@ interface UseAsyncState<T> {
 
 export function useAsyncQuery<T>(fetcher: (token: string) => Promise<T>): UseAsyncState<T> {
   const accessToken = useAuthStore((s) => s.accessToken);
+  const restoreAttempted = useAuthStore((s) =>
+    typeof (s as { restoreAttempted?: boolean }).restoreAttempted === "boolean"
+      ? Boolean((s as { restoreAttempted?: boolean }).restoreAttempted)
+      : true
+  );
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +26,10 @@ export function useAsyncQuery<T>(fetcher: (token: string) => Promise<T>): UseAsy
 
   const refresh = useCallback(async () => {
     if (!accessToken) {
+      if (!restoreAttempted) {
+        setLoading(true);
+        return null;
+      }
       setLoading(false);
       setError("You must be signed in to load this data.");
       return null;
@@ -46,7 +55,7 @@ export function useAsyncQuery<T>(fetcher: (token: string) => Promise<T>): UseAsy
     } finally {
       setLoading(false);
     }
-  }, [accessToken, fetcher]);
+  }, [accessToken, fetcher, restoreAttempted]);
 
   useEffect(() => {
     void refresh();

@@ -53,9 +53,16 @@ export function OutboundCallDialog({
         phoneNumber: phoneNumber.trim(),
       });
       toast({
-        title: "Outbound call initiated",
-        description: `Call ${call.id.slice(0, 8)}… status: ${call.status}`,
+        title: call.status === "failed" ? "Call not placed" : "Outbound call initiated",
+        description:
+          call.status === "failed"
+            ? call.failureReason || "Telephony provider is not configured."
+            : `Call ${call.id.slice(0, 8)}… status: ${call.status}`,
+        variant: call.status === "failed" ? "destructive" : "default",
       });
+      if (call.status === "failed") {
+        return;
+      }
       setOpen(false);
       setPhoneNumber("");
       onCreated?.();

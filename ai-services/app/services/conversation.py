@@ -4,11 +4,12 @@ import json
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
 from app.core.config import settings
 from app.core.exceptions import ConversationNotFoundError
 from app.core.redis_client import get_redis
-from app.providers.protocols import LLMMessage
+from app.providers.protocols import LLMMessage, ToolCall
 
 
 @dataclass
@@ -105,12 +106,24 @@ class ConversationStore:
         messages: list[LLMMessage] = []
         for item in raw_messages:
             data = json.loads(item)
+            raw_calls = data.get("tool_calls") or None
+            tool_calls = None
+            if raw_calls:
+                tool_calls = [
+                    ToolCall(
+                        id=str(call.get("id") or ""),
+                        name=str(call.get("name") or ""),
+                        arguments=call.get("arguments") or {},
+                    )
+                    for call in raw_calls
+                ]
             messages.append(
                 LLMMessage(
                     role=data["role"],
-                    content=data["content"],
+                    content=data.get("content") or "",
                     name=data.get("name"),
                     tool_call_id=data.get("tool_call_id"),
+                    tool_calls=tool_calls,
                 )
             )
         return messages
@@ -118,11 +131,16 @@ class ConversationStore:
     async def append_message(self, conversation_id: str, message: LLMMessage) -> None:
         redis = await get_redis()
         key = self._messages_key(conversation_id)
-        payload: dict[str, str] = {"role": message.role, "content": message.content}
+        payload: dict[str, Any] = {"role": message.role, "content": message.content}
         if message.tool_call_id:
             payload["tool_call_id"] = message.tool_call_id
         if message.name:
             payload["name"] = message.name
+        if message.tool_calls:
+            payload["tool_calls"] = [
+                {"id": tc.id, "name": tc.name, "arguments": tc.arguments}
+                for tc in message.tool_calls
+            ]
         await redis.rpush(key, json.dumps(payload))
         await redis.expire(key, settings.CONVERSATION_TTL_SECONDS)
         await self._trim(conversation_id)

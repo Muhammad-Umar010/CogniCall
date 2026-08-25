@@ -106,7 +106,7 @@ async def _dial_campaign(db, campaign: Campaign) -> int:
     if agent_id is None:
         return 0
     max_concurrent = max(1, int(campaign.max_concurrent_calls or 1))
-    current = await inflight_count(campaign.id)
+    current = await inflight_count(campaign.id, db)
     capacity = max_concurrent - current
     if capacity <= 0:
         return 0
