@@ -68,6 +68,12 @@ class CallService:
                 call_metadata={"configuration_required": True, **(data.metadata or {})},
             )
             created = await self._repo.create(call)
+            try:
+                from app.core.observability.metrics import increment
+
+                await increment("calls_failed")
+            except Exception:
+                pass
             return self._to_response(created)
 
         if data.campaign_id or data.contact_id:
@@ -75,6 +81,12 @@ class CallService:
             call.contact_id = data.contact_id
             await self._db.flush()
             await self._db.refresh(call)
+        try:
+            from app.core.observability.metrics import increment
+
+            await increment("calls_started")
+        except Exception:
+            pass
         return self._to_response(call)
 
     async def get_call(self, call_id: UUID) -> CallResponse:

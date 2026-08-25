@@ -23,6 +23,7 @@
     "docker:build": "docker compose build",
     "db:migrate": "cd backend && alembic upgrade head",
     "db:seed": "python scripts/db/seed.py",
+    "production:check": "python scripts/ops/production_check.py",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\""
   },
   "devDependencies": {

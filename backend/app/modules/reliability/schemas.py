@@ -49,6 +49,7 @@ class OperationsOverviewResponse(BaseModel):
     problems: dict[str, Any] | None = None
     optimization: dict[str, Any] | None = None
     cost: dict[str, Any] | None = None
+    metrics: dict[str, Any] | None = None
 
 
 class ReliabilityEventResponse(BaseModel):

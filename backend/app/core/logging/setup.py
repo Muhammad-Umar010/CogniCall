@@ -12,6 +12,8 @@ def setup_logging() -> None:
     """Configure structured logging for the application."""
     log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
 
+    from app.core.observability.redaction import structlog_redact_processor
+
     shared_processors: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
@@ -28,6 +30,7 @@ def setup_logging() -> None:
         processors=[
             *shared_processors,
             structlog.processors.format_exc_info,
+            structlog_redact_processor,
             renderer,
         ],
         wrapper_class=structlog.make_filtering_bound_logger(log_level),

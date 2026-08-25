@@ -68,6 +68,9 @@ export default function OperationsPage() {
               <CardContent className="space-y-1 text-sm text-muted-foreground">
                 <p>Active calls {String(data.overview.voice.active_calls ?? 0)}</p>
                 <p>Calls last hour {String(data.overview.voice.calls_last_hour ?? 0)}</p>
+                <p>Calls today {String(data.overview.voice.calls_today ?? 0)}</p>
+                <p>Failed calls {String(data.overview.voice.failed_calls ?? 0)}</p>
+                <p>Average duration {String(data.overview.voice.average_duration_seconds ?? "unavailable")}</p>
                 <p>STT failures {String(data.overview.voice.stt_failures ?? 0)}</p>
                 <p>TTS failures {String(data.overview.voice.tts_failures ?? 0)}</p>
                 <p>LLM failures {String(data.overview.voice.llm_failures ?? 0)}</p>
@@ -95,6 +98,23 @@ export default function OperationsPage() {
               </CardContent>
             </Card>
           </div>
+          {data.overview.metrics && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Process metrics</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-sm text-muted-foreground md:grid-cols-4">
+                <p>Calls started {String(data.overview.metrics.calls_started ?? 0)}</p>
+                <p>Calls failed {String(data.overview.metrics.calls_failed ?? 0)}</p>
+                <p>STT failures {String(data.overview.metrics.stt_failures ?? 0)}</p>
+                <p>TTS failures {String(data.overview.metrics.tts_failures ?? 0)}</p>
+                <p>LLM failures {String(data.overview.metrics.llm_failures ?? 0)}</p>
+                <p>Tool failures {String(data.overview.metrics.tool_failures ?? 0)}</p>
+                <p>Campaign retries {String(data.overview.metrics.campaign_retries ?? 0)}</p>
+                <p>Workflows recovered {String(data.overview.metrics.workflows_recovered ?? 0)}</p>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Providers</CardTitle>

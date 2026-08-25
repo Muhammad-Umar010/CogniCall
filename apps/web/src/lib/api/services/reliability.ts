@@ -20,6 +20,7 @@ export interface OperationsOverview {
   problems?: Record<string, unknown> | null;
   optimization?: Record<string, unknown> | null;
   cost?: Record<string, unknown> | null;
+  metrics?: Record<string, unknown> | null;
 }
 
 export interface CircuitBreaker {
@@ -94,6 +95,7 @@ export async function getOperationsOverview(token: string): Promise<OperationsOv
     problems: (raw.problems as Record<string, unknown>) || null,
     optimization: (raw.optimization as Record<string, unknown>) || null,
     cost: (raw.cost as Record<string, unknown>) || null,
+    metrics: (raw.metrics as Record<string, unknown>) || null,
   };
 }
 

@@ -41,14 +41,19 @@ async def get_current_user_id(
 CurrentUserId = Annotated[str, Depends(get_current_user_id)]
 
 
-async def get_current_user(db: DbSession, user_id: CurrentUserId) -> User:
+async def get_current_user(request: Request, db: DbSession, user_id: CurrentUserId) -> User:
     """Load the authenticated user from the database."""
+    import structlog
+
     repo = UserRepository(db, tenant_id=UUID(int=0))
     user = await repo.get_by_id_unscoped(UUID(user_id))
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is inactive")
+    request.state.tenant_id = str(user.tenant_id)
+    request.state.user_id = str(user.id)
+    structlog.contextvars.bind_contextvars(tenant_id=str(user.tenant_id), user_id=str(user.id))
     return user
 
 

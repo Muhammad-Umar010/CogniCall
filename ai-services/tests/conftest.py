@@ -73,8 +73,13 @@ class FakeRedis:
             self._lists.pop(key, None)
             self._expiries.pop(key, None)
 
-    async def close(self) -> None:
-        pass
+    async def ping(self) -> bool:
+        return True
+
+    async def incrby(self, key: str, amount: int = 1) -> int:
+        current = int(self._strings.get(key, 0) or 0) + int(amount)
+        self._strings[key] = str(current)
+        return current
 
 
 class MockLLMProvider(LLMProvider):

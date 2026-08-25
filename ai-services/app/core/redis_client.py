@@ -16,6 +16,26 @@ async def get_redis() -> Redis:
 
 async def close_redis() -> None:
     global _redis
-    if _redis is not None:
-        await _redis.close()
-        _redis = None
+    client = _redis
+    _redis = None
+    if client is not None:
+        try:
+            await client.close()
+        except Exception:
+            pass
+
+
+async def ping_redis() -> bool:
+    try:
+        redis = await get_redis()
+        await redis.ping()
+        return True
+    except Exception:
+        await close_redis()
+        try:
+            redis = await get_redis()
+            await redis.ping()
+            return True
+        except Exception:
+            await close_redis()
+            return False

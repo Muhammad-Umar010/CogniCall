@@ -106,3 +106,6 @@ def validate_ai_runtime_secrets(runtime: Settings | None = None) -> None:
         raise RuntimeError(
             "JWT_SECRET_KEY is missing, too short, or uses an insecure default in production/staging."
         )
+    redis_url = str(getattr(cfg, "REDIS_URL", "") or "").strip()
+    if not redis_url:
+        raise RuntimeError("REDIS_URL is required in production and staging.")

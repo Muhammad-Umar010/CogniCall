@@ -6,6 +6,7 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.api.v1.router import api_v1_router
 from app.core.config.settings import get_settings, settings
@@ -31,6 +32,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         jwt_secret=runtime.JWT_SECRET_KEY,
         internal_api_key=runtime.INTERNAL_API_KEY,
         cors_origins=runtime.CORS_ORIGINS,
+        database_url=str(runtime.DATABASE_URL),
+        redis_url=str(runtime.REDIS_URL),
     )
     logger.info("Starting CogniCall API", env=runtime.APP_ENV)
     Path(settings.DOCUMENTS_UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
@@ -103,6 +106,19 @@ def create_app() -> FastAPI:
     @app.get("/health")
     async def health_check() -> dict[str, str]:
         return {"status": "healthy", "service": "cognicall-api"}
+
+    @app.get("/ready")
+    async def ready_check():
+        from app.core.observability.readiness import readiness_payload
+
+        payload, status_code = await readiness_payload("cognicall-api")
+        return JSONResponse(payload, status_code=status_code)
+
+    @app.get("/metrics")
+    async def metrics_check():
+        from app.core.observability.metrics import prometheus_text, snapshot
+
+        return PlainTextResponse(prometheus_text(await snapshot()), media_type="text/plain; version=0.0.4")
 
     return app
 

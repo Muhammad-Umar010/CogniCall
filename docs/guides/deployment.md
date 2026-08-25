@@ -20,7 +20,17 @@ docker compose up --build
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+python scripts/ops/migrate_and_verify.py
+python scripts/ops/smoke_test.py
 ```
+
+Runbooks:
+
+- `docs/runbooks/PRODUCTION.md`
+- `docs/runbooks/BACKUP_RESTORE.md`
+- `docs/runbooks/DISASTER_RECOVERY.md`
+- `docs/runbooks/ROLLBACK.md`
+
 
 ## Kubernetes
 

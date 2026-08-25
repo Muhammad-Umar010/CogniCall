@@ -163,10 +163,20 @@ def test_production_secrets_fail_closed():
                 JWT_SECRET_KEY="change-me",
             )
         )
+    with pytest.raises(RuntimeError, match="REDIS_URL"):
+        validate_ai_runtime_secrets(
+            SimpleNamespace(
+                APP_ENV="production",
+                INTERNAL_API_KEY="long-enough-internal",
+                JWT_SECRET_KEY="a" * 32,
+                REDIS_URL="",
+            )
+        )
     validate_ai_runtime_secrets(
         SimpleNamespace(
             APP_ENV="production",
             INTERNAL_API_KEY="long-enough-internal",
             JWT_SECRET_KEY="a" * 32,
+            REDIS_URL="redis://localhost:6379/1",
         )
     )

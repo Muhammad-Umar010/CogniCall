@@ -62,5 +62,7 @@ async def _dispose_db_engine_after_test():
     """Reset async engine pool so sync TestClient tests do not poison async integration tests."""
     yield
     from app.core.database.session import engine
+    from app.core.redis.client import reset_redis_client
 
+    reset_redis_client()
     await engine.dispose()

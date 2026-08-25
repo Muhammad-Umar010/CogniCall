@@ -30,8 +30,15 @@ async def tick() -> int:
         rows = list(result.scalars().all())
         for workflow in rows:
             try:
+                was_retrying = workflow.status == "retrying"
                 await ExecutionService(db, workflow.tenant_id).resume(workflow.id)
                 resumed += 1
+                try:
+                    from app.core.observability.metrics import increment
+
+                    await increment("workflows_recovered" if was_retrying else "workflows_retried")
+                except Exception:
+                    pass
             except Exception:
                 logger.exception("Failed to resume workflow %s", workflow.id)
         await db.commit()

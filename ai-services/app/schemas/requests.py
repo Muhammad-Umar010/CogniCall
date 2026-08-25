@@ -85,6 +85,7 @@ class ErrorResponse(BaseModel):
     code: str
     message: str
     provider: str | None = None
+    request_id: str | None = None
 
 
 class ProviderStatusResponse(BaseModel):

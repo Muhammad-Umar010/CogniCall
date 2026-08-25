@@ -21,6 +21,14 @@ class BackendClient:
         headers = {"Content-Type": "application/json"}
         if self._api_key:
             headers["X-Internal-Token"] = self._api_key
+        try:
+            import structlog
+
+            request_id = structlog.contextvars.get_contextvars().get("request_id")
+            if request_id:
+                headers["X-Request-ID"] = str(request_id)
+        except Exception:
+            pass
         return headers
 
     async def verify_agent(self, *, tenant_id: str, agent_id: str) -> dict[str, Any]:

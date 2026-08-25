@@ -32,6 +32,15 @@ logger = logging.getLogger(__name__)
 _worker_task: asyncio.Task | None = None
 
 
+async def _increment(name: str, amount: int = 1) -> None:
+    try:
+        from app.core.observability.metrics import increment
+
+        await increment(name, amount)
+    except Exception:
+        return
+
+
 async def _promote_scheduled(db) -> None:
     from sqlalchemy import select
 
@@ -206,6 +215,8 @@ async def _dial_campaign(db, campaign: Campaign) -> int:
                     dedup_key=f"campaign-call-started:{stored.id}",
                 )
                 placed += 1
+                await _increment("campaign_calls_queued")
+                await _increment("campaign_calls_started")
             else:
                 contact.status = "retry_pending"
                 contact.next_retry_at = datetime.now(UTC)
@@ -222,13 +233,16 @@ async def _dial_campaign(db, campaign: Campaign) -> int:
                 event_type="campaign.call.failed",
                 payload={"contact_id": str(contact.id), "reason": "placement_failed"},
             )
+            await _increment("campaign_calls_failed")
     return placed
 
 
 async def tick() -> None:
     async with async_session_factory() as db:
         try:
-            await recover_stale_contacts(db)
+            recovered = await recover_stale_contacts(db)
+            if recovered:
+                await _increment("campaign_retries", recovered)
             await _promote_scheduled(db)
             campaigns = await list_operational_campaigns(db)
             for campaign in campaigns:

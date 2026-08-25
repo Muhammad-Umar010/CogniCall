@@ -205,6 +205,30 @@ async def internal_finalize_call(
         if call.started_at:
             call.duration_seconds = max(0, int((now - call.started_at).total_seconds()))
         call.conversation_state = call.status
+        if not was_terminal:
+            try:
+                from app.core.observability.metrics import increment, observe_ms
+
+                if call.status == "completed":
+                    await increment("calls_completed")
+                elif call.status == "no_answer":
+                    await increment("no_answer_calls")
+                elif call.status == "voicemail":
+                    await increment("voicemail_calls")
+                else:
+                    await increment("calls_failed")
+                if call.campaign_id:
+                    await increment(
+                        "campaign_calls_completed" if call.status == "completed" else "campaign_calls_failed"
+                    )
+                if call.duration_seconds:
+                    await observe_ms(
+                        "call_duration_ms_sum",
+                        "call_duration_count",
+                        int(call.duration_seconds) * 1000,
+                    )
+            except Exception:
+                pass
 
     if call.status == "completed" and not call.is_practice and not call.resolution_outcome:
         call.resolution_outcome = "unresolved"

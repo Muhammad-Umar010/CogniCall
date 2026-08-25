@@ -112,7 +112,30 @@ class ReliabilityService:
                 error=error,
             )
         await self._db.flush()
+        await self._record_event_metrics(event_type=event_type, category=category, success=success)
         return row
+
+    async def _record_event_metrics(
+        self,
+        *,
+        event_type: str,
+        category: str | None,
+        success: bool | None,
+    ) -> None:
+        try:
+            from app.core.observability.metrics import increment
+
+            if success is False:
+                mapped = {"stt": "stt_failures", "tts": "tts_failures", "llm": "llm_failures", "tool": "tool_failures"}
+                if category in mapped:
+                    await increment(mapped[category])
+            lowered = (event_type or "").lower()
+            if "session" in lowered and "fail" in lowered:
+                await increment("voice_session_failures")
+            if "barge" in lowered:
+                await increment("barge_ins")
+        except Exception:
+            return
 
     async def record_circuit(self, dependency: str, *, success: bool, error: str | None = None) -> CircuitBreaker:
         result = await self._db.execute(
@@ -252,14 +275,14 @@ class ReliabilityService:
         try:
             await self._db.execute(select(1))
             system.append({"name": "postgresql", "status": "healthy", "detail": None})
-        except Exception as exc:
-            system.append({"name": "postgresql", "status": "failed", "detail": str(exc)[:200]})
+        except Exception:
+            system.append({"name": "postgresql", "status": "failed", "detail": "unreachable"})
         try:
             redis = await get_redis()
             await redis.ping()
             system.append({"name": "redis", "status": "healthy", "detail": None})
-        except Exception as exc:
-            system.append({"name": "redis", "status": "failed", "detail": str(exc)[:200]})
+        except Exception:
+            system.append({"name": "redis", "status": "failed", "detail": "unreachable"})
         system.append({"name": "backend", "status": "healthy", "detail": None})
         ai_status = "unknown"
         ai_detail = None
@@ -271,9 +294,9 @@ class ReliabilityService:
             else:
                 ai_status = "degraded"
                 ai_detail = f"status {response.status_code}"
-        except Exception as exc:
+        except Exception:
             ai_status = "failed"
-            ai_detail = str(exc)[:200]
+            ai_detail = "unreachable"
         system.append({"name": "ai-services", "status": ai_status, "detail": ai_detail})
 
         now = datetime.now(UTC)
@@ -287,9 +310,20 @@ class ReliabilityService:
         )
         recent = [c for c in calls if c.created_at and c.created_at >= hour_ago]
         active = [c for c in calls if c.status not in TERMINAL_STATUSES]
+        today = now.date()
+        completed_with_duration = [
+            c for c in calls if c.status == "completed" and getattr(c, "duration_seconds", None)
+        ]
         voice = {
             "active_calls": len(active),
             "calls_last_hour": len(recent),
+            "calls_today": sum(1 for c in calls if c.created_at and c.created_at.date() == today),
+            "failed_calls": sum(1 for c in calls if c.status == "failed"),
+            "average_duration_seconds": (
+                round(sum(int(c.duration_seconds) for c in completed_with_duration) / len(completed_with_duration), 1)
+                if completed_with_duration
+                else None
+            ),
             "stt_failures": 0,
             "tts_failures": 0,
             "llm_failures": 0,
@@ -397,6 +431,12 @@ class ReliabilityService:
             overview["problems"] = None
             overview["optimization"] = None
             overview["cost"] = None
+        try:
+            from app.core.observability.metrics import snapshot
+
+            overview["metrics"] = await snapshot()
+        except Exception:
+            overview["metrics"] = None
         return overview
 
     async def list_agent_versions(self, agent_id: UUID) -> list[AgentVersion]:

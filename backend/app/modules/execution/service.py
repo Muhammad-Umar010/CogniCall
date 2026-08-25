@@ -87,6 +87,12 @@ class ExecutionService:
             extra={**(data.extra or {}), "authorized_tools": data.authorized_tools},
         )
         await self._workflows.create(workflow)
+        try:
+            from app.core.observability.metrics import increment
+
+            await increment("workflows_created")
+        except Exception:
+            pass
         for item in plan["steps"]:
             key = f"{workflow.id}:{item['sequence']}:{item.get('tool_id') or item['step_type']}"
             self._db.add(
@@ -537,6 +543,22 @@ class ExecutionService:
         workflow.current_state = workflow.status
         workflow.updated_at = datetime.now(UTC)
         await self._db.flush()
+        try:
+            from app.core.observability.metrics import increment, observe_ms
+
+            if target == "completed":
+                await increment("workflows_completed")
+                if workflow.created_at:
+                    elapsed = datetime.now(UTC) - workflow.created_at
+                    await observe_ms(
+                        "workflow_duration_ms_sum",
+                        "workflow_duration_count",
+                        int(elapsed.total_seconds() * 1000),
+                    )
+            elif target == "failed":
+                await increment("workflows_failed")
+        except Exception:
+            pass
 
     async def _require(self, workflow_id: UUID) -> AutonomousWorkflow:
         workflow = await self._workflows.get_by_id(workflow_id)

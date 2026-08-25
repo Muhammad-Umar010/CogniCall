@@ -65,6 +65,11 @@ yarn-error.log*
 *.key
 secrets/
 
+# Backups (never commit dumps)
+backups/
+*.dump
+*.sql.gz
+
 # Misc
 .turbo/
 .vercel/

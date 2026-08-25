@@ -16,7 +16,30 @@ class AIServicesClient:
         headers = {"Content-Type": "application/json"}
         if self._api_key:
             headers["X-Internal-Token"] = self._api_key
+        try:
+            import structlog
+
+            request_id = structlog.contextvars.get_contextvars().get("request_id")
+            if request_id:
+                headers["X-Request-ID"] = str(request_id)
+        except Exception:
+            pass
         return headers
+
+    def _raise_for_ai_response(self, response: httpx.Response, *, unconfigured: str) -> None:
+        if response.status_code in {401, 403}:
+            raise AIServicesConfigurationError("AI services internal authentication failed")
+        if response.status_code == 503:
+            detail = {}
+            if response.headers.get("content-type", "").startswith("application/json"):
+                try:
+                    detail = response.json()
+                except Exception:
+                    detail = {}
+            raise AIServicesConfigurationError(
+                detail.get("message") or detail.get("detail") or unconfigured
+            )
+        response.raise_for_status()
 
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -27,10 +50,7 @@ class AIServicesClient:
                 json={"texts": texts},
                 headers=self._headers(),
             )
-            if response.status_code == 503:
-                detail = response.json()
-                raise AIServicesConfigurationError(detail.get("message", "AI services not configured"))
-            response.raise_for_status()
+            self._raise_for_ai_response(response, unconfigured="AI services not configured")
             payload = response.json()
             return payload["embeddings"]
 
@@ -45,12 +65,7 @@ class AIServicesClient:
                 json=payload,
                 headers=self._headers(),
             )
-            if response.status_code == 503:
-                detail = response.json()
-                raise AIServicesConfigurationError(
-                    detail.get("message", "AI services not configured")
-                )
-            response.raise_for_status()
+            self._raise_for_ai_response(response, unconfigured="AI services not configured")
             return response.json()
 
     async def transcribe_audio(
@@ -63,6 +78,14 @@ class AIServicesClient:
         headers: dict[str, str] = {}
         if self._api_key:
             headers["X-Internal-Token"] = self._api_key
+        try:
+            import structlog
+
+            request_id = structlog.contextvars.get_contextvars().get("request_id")
+            if request_id:
+                headers["X-Request-ID"] = str(request_id)
+        except Exception:
+            pass
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
                 f"{self._base_url}/api/v1/transcribe",
@@ -70,12 +93,7 @@ class AIServicesClient:
                 data={"language": language},
                 headers=headers,
             )
-            if response.status_code == 503:
-                detail = response.json()
-                raise AIServicesConfigurationError(
-                    detail.get("message", "STT provider not configured")
-                )
-            response.raise_for_status()
+            self._raise_for_ai_response(response, unconfigured="STT provider not configured")
             return response.json()
 
     async def execute_agent(self, **payload) -> dict:
@@ -88,12 +106,7 @@ class AIServicesClient:
                 )
         except httpx.HTTPError as exc:
             raise AIServicesConfigurationError(f"AI services unavailable: {exc}") from exc
-        if response.status_code == 503:
-            detail = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
-            raise AIServicesConfigurationError(
-                detail.get("message") or detail.get("detail") or "AI services not configured"
-            )
-        response.raise_for_status()
+        self._raise_for_ai_response(response, unconfigured="AI services not configured")
         return response.json()
 
     async def evaluate_practice(self, **payload) -> dict:
@@ -106,12 +119,7 @@ class AIServicesClient:
                 )
         except httpx.HTTPError as exc:
             raise AIServicesConfigurationError(f"AI services unavailable: {exc}") from exc
-        if response.status_code == 503:
-            detail = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
-            raise AIServicesConfigurationError(
-                detail.get("message") or detail.get("detail") or "Evaluation provider not configured"
-            )
-        response.raise_for_status()
+        self._raise_for_ai_response(response, unconfigured="Evaluation provider not configured")
         return response.json()
 
 

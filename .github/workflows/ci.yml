@@ -67,7 +67,8 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://cognicall:test@localhost:5432/cognicall_test
           REDIS_URL: redis://localhost:6379/0
-          JWT_SECRET_KEY: test-secret-key
+          JWT_SECRET_KEY: test-secret-key-phase21-not-for-prod
+          INTERNAL_API_KEY: test-internal-key
 
   test-ai-services:
     name: Test AI Services
@@ -82,10 +83,47 @@ jobs:
       - run: pytest tests/ -v
         working-directory: ai-services
 
+  test-frontend:
+    name: Test Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm test --workspace=apps/web -- --ci --watchAll=false
+
+  build-frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace=apps/web
+
+  security-checks:
+    name: Security Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject committed secret files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$|(^|/)id_rsa$|\.pem$'; then
+            echo "Secret-like files must not be committed"
+            exit 1
+          fi
+          echo "No committed .env or key files"
+
   build-docker:
     name: Build Docker Images
     runs-on: ubuntu-latest
-    needs: [lint-frontend, lint-backend, test-backend, test-ai-services]
+    needs: [lint-frontend, lint-backend, test-backend, test-ai-services, test-frontend, build-frontend, security-checks]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

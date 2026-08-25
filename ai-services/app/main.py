@@ -36,7 +36,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[] if production else ["*"],
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type", "X-Internal-Token"],
+        allow_headers=["Authorization", "Content-Type", "X-Internal-Token", "X-Request-ID"],
     )
     register_exception_handlers(app)
     app.include_router(router, prefix="/api/v1")
@@ -44,9 +44,35 @@ def create_app() -> FastAPI:
     app.include_router(voice_ws_router, prefix="/api/v1")
     app.include_router(telephony_ws_router, prefix="/api/v1")
 
+    @app.middleware("http")
+    async def request_id_middleware(request, call_next):
+        import uuid
+
+        import structlog
+
+        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        structlog.contextvars.bind_contextvars(request_id=request_id)
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "healthy", "service": "cognicall-ai-services"}
+
+    @app.get("/ready")
+    async def ready():
+        from fastapi.responses import JSONResponse
+
+        from app.core.redis_client import ping_redis
+
+        redis_ok = await ping_redis()
+        payload = {
+            "status": "ready" if redis_ok else "not_ready",
+            "service": "cognicall-ai-services",
+            "dependencies": {"redis": "healthy" if redis_ok else "unhealthy"},
+        }
+        return JSONResponse(payload, status_code=200 if redis_ok else 503)
 
     return app
 
